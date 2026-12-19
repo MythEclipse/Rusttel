@@ -32,6 +32,8 @@ Versions are assigned when releases are tagged; entries below are grouped under
 
 ### Fixed
 
+- Queries whose range lies entirely inside the hot retention window skip the S3 block
+  listing and prefetch, so recent scraped metrics stay fast even as cold blocks accumulate.
 - Query handlers rescan TSDB block directories when they change, so blocks flushed by the
   scheduler (including scraped metrics) are immediately queryable from the web process.
 - Scheduler scrapes run on the first tick: the due check no longer overflows when a target
