@@ -70,7 +70,7 @@ alerts (matchers `key=value` / `key!=value`, `startsAt`, `endsAt`).
 metadata addresses unless `SCRAPE_ALLOW_PRIVATE=true`.
 
 Production jobs scrape Rusttel itself (`127.0.0.1:8000`), GitFerrum
-(`https://git.imrnes.team/metrics`) and TeleUploader (`127.0.0.1:4000/metrics`). Loopback
+(`https://git.imrnes.team/metrics`) and TeleUploader (`https://upload.asepharyana.my.id/metrics`). Loopback
 targets require `SCRAPE_ALLOW_PRIVATE=true`; the GitFerrum and TeleUploader metrics are
 labelled `job=gitferrum` and `job=teleuploader`.
 
