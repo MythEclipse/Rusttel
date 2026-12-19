@@ -23,6 +23,8 @@ Versions are assigned when releases are tagged; entries below are grouped under
 - Scrape jobs for GitFerrum (`https://git.imrnes.team/metrics`) and TeleUploader
   (`https://upload.asepharyana.my.id/metrics`) so their Laravel for Rust process metrics appear in
   the default Rusttel tenant.
+- Read handlers now rescan block directories when they change, so blocks flushed by the
+  scheduler (including scraped metrics) are immediately queryable from the web process.
 - Dependabot auto-merge and CodeQL workflows from the ops template.
 
 ### Changed

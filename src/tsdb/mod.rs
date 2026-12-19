@@ -5,7 +5,7 @@ pub mod index;
 pub mod labels;
 pub mod wal;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -243,6 +243,39 @@ impl Tsdb {
             fs::remove_dir_all(&dir).map_err(|error| error.to_string())?;
         }
         Ok(removed)
+    }
+
+    /// Reload blocks only when the set of block directories on disk changed. Cheap enough to
+    /// call before every read so blocks flushed by the scheduler process become visible.
+    pub fn sync_blocks(&self) -> Result<(), String> {
+        let on_disk: BTreeSet<PathBuf> = self.block_dirs().into_iter().collect();
+        let loaded: BTreeSet<PathBuf> = self
+            .blocks
+            .read()
+            .map_err(|_| "blocks lock poisoned".to_string())?
+            .iter()
+            .map(|block| block.dir.clone())
+            .collect();
+        if on_disk == loaded {
+            return Ok(());
+        }
+        self.reload_blocks()
+    }
+
+    fn block_dirs(&self) -> Vec<PathBuf> {
+        let mut dirs = Vec::new();
+        for root in [self.root.join("blocks"), self.root.join("cache").join("blocks")] {
+            let Ok(entries) = fs::read_dir(&root) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    dirs.push(path);
+                }
+            }
+        }
+        dirs
     }
 
     /// Rescan local and cache block directories.
