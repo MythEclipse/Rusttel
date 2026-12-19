@@ -1,0 +1,22 @@
+[Unit]
+Description=Rusttel — observability platform (Laravel for Rust)
+After=network-online.target pg-internal.service
+Wants=network-online.target pg-internal.service
+
+[Service]
+Type=simple
+User=rusttel
+Group=rusttel
+SupplementaryGroups=bws
+WorkingDirectory=/opt/rusttel/current
+ExecStart=/usr/local/bin/bws-exec rusttel /opt/rusttel/current/rusttel serve
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
