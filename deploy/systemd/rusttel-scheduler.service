@@ -1,0 +1,22 @@
+[Unit]
+Description=Rusttel scheduler (flush, scrape, tiering, compaction, retention, alerts)
+After=network-online.target rusttel.service
+Wants=network-online.target rusttel.service
+
+[Service]
+Type=simple
+User=rusttel
+Group=rusttel
+SupplementaryGroups=bws
+WorkingDirectory=/opt/rusttel/current
+ExecStart=/usr/local/bin/bws-exec rusttel /opt/rusttel/current/rusttel schedule:work
+Restart=always
+RestartSec=10
+LimitNOFILE=65536
+
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
