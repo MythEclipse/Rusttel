@@ -7,6 +7,7 @@ pub mod projects;
 pub mod prometheus;
 pub mod self_metrics;
 pub mod silences;
+pub mod social;
 pub mod telemetry_common;
 pub mod tempo;
 pub mod tiering;

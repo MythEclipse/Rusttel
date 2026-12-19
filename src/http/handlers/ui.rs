@@ -27,6 +27,7 @@ async fn base_props() -> serde_json::Value {
     })
 }
 
+#[laravel::auth::page(home)]
 pub async fn overview() -> Page {
     let base = base_props().await;
     let projects = crate::models::Project::query().get().await.unwrap_or_default();

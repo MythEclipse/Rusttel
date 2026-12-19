@@ -13,6 +13,27 @@ Rusttel reads `.env` plus environment variables. Every variable below can be set
 | `DATABASE_URL` | `postgres://postgres@127.0.0.1:5432/rusttel` | PostgreSQL metadata (projects, tokens, dashboards, rules, silences, block catalog) |
 | `REDIS_URL` | `redis://127.0.0.1:6379` | optional queue/cache |
 
+## Authentication
+
+Dashboard pages (`/`, `/explore/*`, `/alerts`, `/dashboards*`, `/settings`, `/welcome`) require a
+Google session whenever `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. When they are
+empty, the dashboard stays open (useful for local development and tests).
+
+| Variable | Default | Notes |
+|---|---|---|
+| `GOOGLE_CLIENT_ID` | unset | Google OAuth Web client ID |
+| `GOOGLE_CLIENT_SECRET` | unset | Google OAuth Web client secret |
+| `GOOGLE_REDIRECT_URI` | `/auth/google/callback` | override if the redirect URI registered with Google differs; relative paths resolve against `APP_URL` |
+| `GOOGLE_ALLOWED_EMAILS` | unset | comma-separated allowlist of verified Google email addresses; `*@domain` allows a whole domain. Empty or unset denies every account |
+
+Google Cloud Console setup: create an **OAuth client ID** of type **Web application**, add
+`${APP_URL}/auth/google/callback` (for example `http://localhost:8000/auth/google/callback` or
+`https://rusttel.example.com/auth/google/callback`) under **Authorized redirect URIs**, then set
+the client ID/secret and `GOOGLE_ALLOWED_EMAILS` in `.env`. Users are created on first successful
+sign-in in the `users` table; accounts not listed in `GOOGLE_ALLOWED_EMAILS` are rejected and never
+created. Telemetry ingest/query APIs and the token/X-Scope-OrgID management API are unaffected by
+dashboard login.
+
 ## Telemetry storage
 
 | Variable | Default | Notes |

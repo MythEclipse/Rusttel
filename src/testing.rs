@@ -6,6 +6,17 @@ pub fn create() -> Application {
     configure().create()
 }
 
+/// A test application with Google OAuth configured and a small account allowlist.
+pub fn with_google() -> Application {
+    configure()
+        .with_envs([
+            ("GOOGLE_CLIENT_ID", "test-google-id"),
+            ("GOOGLE_CLIENT_SECRET", "test-google-secret"),
+            ("GOOGLE_ALLOWED_EMAILS", "allowed@example.com, *@team.example"),
+        ])
+        .create()
+}
+
 pub fn configure() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
