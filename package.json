@@ -10,20 +10,21 @@
         "build:ssr": "vp build && vp build --ssr",
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
+        "test": "vitest run",
         "check": "vp check",
         "check:fix": "vp check --fix"
     },
     "dependencies": {
         "@inertiajs/react": "^3.11.0",
         "@inertiajs/vite": "^3.11.0",
-        "@tailwindcss/vite": "^4.3.3",
-        "@types/react": "^19.3.0",
+        "@tailwindcss/vite": "^4.3.5",
+        "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
-        "@vitejs/plugin-react": "^6.1.1",
-        "react": "^19.3.0",
-        "react-dom": "^19.3.0",
-        "tailwindcss": "^4.3.3",
-        "typescript": "^5.9.3",
+        "@vitejs/plugin-react": "^6.3.1",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "tailwindcss": "^4.3.5",
+        "typescript": "^7.0.2",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000"
     },
     "devDependencies": {
@@ -31,7 +32,8 @@
         "concurrently": "^10.1.0",
         "laravel-vite-plugin": "^3.2.1",
         "nodemon": "3.1.14",
-        "vite-plus": "1.11.0"
+        "vite-plus": "1.11.0",
+        "vitest": "^5.1.2"
     },
     "overrides": {
         "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000"
