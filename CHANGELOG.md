@@ -23,13 +23,16 @@ Versions are assigned when releases are tagged; entries below are grouped under
 - Scrape jobs for GitFerrum (`https://git.imrnes.team/metrics`) and TeleUploader
   (`https://upload.asepharyana.my.id/metrics`) so their Laravel for Rust process metrics appear in
   the default Rusttel tenant.
-- Read handlers now rescan block directories when they change, so blocks flushed by the
-  scheduler (including scraped metrics) are immediately queryable from the web process.
-- Scheduler scrapes now run on the first tick: the due check no longer overflows when a
-  target has never been scraped, so GitFerrum, TeleUploader and Rusttel metrics are collected.
 - Dependabot auto-merge and CodeQL workflows from the ops template.
 
 ### Changed
 
 - S3/tiered integration tests skip when S3 credentials are not configured, and
   workflow YAML is formatted to pass `npm run check`.
+
+### Fixed
+
+- Query handlers rescan TSDB block directories when they change, so blocks flushed by the
+  scheduler (including scraped metrics) are immediately queryable from the web process.
+- Scheduler scrapes run on the first tick: the due check no longer overflows when a target
+  has never been scraped, so GitFerrum, TeleUploader and Rusttel metrics are collected.
