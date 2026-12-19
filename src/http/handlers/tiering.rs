@@ -28,6 +28,11 @@ pub async fn prefetch(tenant: &str, tsdb: &Arc<Tsdb>, start_ms: i64, end_ms: i64
     if !uses_s3(&mode) {
         return Ok(0);
     }
+    let config = TierConfig::from_env();
+    let now = chrono::Utc::now().timestamp_millis();
+    if config.hot_retention_ms > 0 && start_ms >= now - config.hot_retention_ms {
+        return Ok(0);
+    }
     let store = S3Store::new();
     tier::prefetch_range(tsdb, &store, tenant, start_ms, end_ms).await
 }
