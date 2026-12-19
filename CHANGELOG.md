@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to Rusttel are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versions are assigned when releases are tagged; entries below are grouped under
+`Unreleased` until then.
+
+## [Unreleased]
+
+### Added
+
+- Rusttel observability platform on Laravel for Rust: OTLP/HTTP and gRPC ingestion,
+  Prometheus remote-write/exposition and query API, Loki-compatible log push/query,
+  Tempo-compatible trace search, custom TSDB/log/trace stores, PromQL/LogQL/TraceQL
+  queries, alerting and recording rules, silences, dashboards, scraping, collector
+  pipeline, and tiered local/S3 storage.
+- Google OAuth dashboard login with a `GOOGLE_ALLOWED_EMAILS` account allowlist,
+  login page, logout, and Inertia `auth` shared props.
+- GitHub Actions deploy workflow targeting orangevps behind
+  `https://otel.asepharyana.my.id`, with artifact-pull deployment, migrations,
+  systemd web and scheduler units, health checks, and automatic rollback.
+- Dependabot auto-merge and CodeQL workflows from the ops template.
+
+### Changed
+
+- S3/tiered integration tests skip when S3 credentials are not configured, and
+  workflow YAML is formatted to pass `npm run check`.
