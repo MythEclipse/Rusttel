@@ -69,7 +69,7 @@ alerts (matchers `key=value` / `key!=value`, `startsAt`, `endsAt`).
 `config/scrape.yaml` defines jobs. The scraper refuses loopback, private, link-local and
 metadata addresses unless `SCRAPE_ALLOW_PRIVATE=true`.
 
-Production jobs scrape Rusttel itself (`127.0.0.1:8000`), GitFerrum
+Production jobs scrape Rusttel itself (`https://otel.asepharyana.my.id/metrics`), GitFerrum
 (`https://git.imrnes.team/metrics`) and TeleUploader (`https://upload.asepharyana.my.id/metrics`). Loopback
 targets require `SCRAPE_ALLOW_PRIVATE=true`; the GitFerrum and TeleUploader metrics are
 labelled `job=gitferrum` and `job=teleuploader`.
