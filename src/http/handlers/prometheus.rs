@@ -26,6 +26,9 @@ pub async fn query(request: Request) -> Response {
         Ok(tsdb) => tsdb,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = tsdb.sync_blocks() {
+        return internal_error(error);
+    }
     let lookback = ts_ms - crate::query::promql::eval::LOOKBACK_MS;
     if let Err(error) = super::tiering::prefetch(&tenant, &tsdb, lookback - 86_400_000, ts_ms).await {
         return internal_error(error);
@@ -100,6 +103,9 @@ pub async fn query_range(request: Request) -> Response {
         Ok(tsdb) => tsdb,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = tsdb.sync_blocks() {
+        return internal_error(error);
+    }
     if let Err(error) = super::tiering::prefetch(&tenant, &tsdb, start_ms - 86_400_000, end_ms).await {
         return internal_error(error);
     }
@@ -155,6 +161,9 @@ pub async fn series(request: Request) -> Response {
         Ok(tsdb) => tsdb,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = tsdb.sync_blocks() {
+        return internal_error(error);
+    }
     if let Err(error) = super::tiering::prefetch(&tenant, &tsdb, 0, i64::MAX).await {
         return internal_error(error);
     }
@@ -172,6 +181,9 @@ pub async fn labels(request: Request) -> Response {
         Ok(tsdb) => tsdb,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = tsdb.sync_blocks() {
+        return internal_error(error);
+    }
     if let Err(error) = super::tiering::prefetch(&tenant, &tsdb, 0, i64::MAX).await {
         return internal_error(error);
     }
@@ -187,6 +199,9 @@ pub async fn label_values(request: Request) -> Response {
         Ok(tsdb) => tsdb,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = tsdb.sync_blocks() {
+        return internal_error(error);
+    }
     if let Err(error) = super::tiering::prefetch(&tenant, &tsdb, 0, i64::MAX).await {
         return internal_error(error);
     }
@@ -199,6 +214,9 @@ pub async fn label_values_path(Params(name): Params<String>, request: Request) -
         Ok(tsdb) => tsdb,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = tsdb.sync_blocks() {
+        return internal_error(error);
+    }
     if let Err(error) = super::tiering::prefetch(&tenant, &tsdb, 0, i64::MAX).await {
         return internal_error(error);
     }
