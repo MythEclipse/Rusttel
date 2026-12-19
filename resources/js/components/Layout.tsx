@@ -45,6 +45,20 @@ export default function Layout({ title, children }: { title: string; children: R
                     ))}
                 </nav>
                 <div className="mt-4 border-t border-slate-800 pt-3">
+                    {props.auth?.user ? (
+                        <div className="mb-3">
+                            <p className="truncate text-sm text-slate-200">{props.auth.user.name}</p>
+                            <p className="truncate text-[11px] text-slate-500">{props.auth.user.email}</p>
+                            <Link
+                                href="/logout"
+                                method="post"
+                                as="button"
+                                className="mt-1 text-xs text-slate-400 transition hover:text-white"
+                            >
+                                Sign out
+                            </Link>
+                        </div>
+                    ) : null}
                     <label className="block text-xs text-slate-500" htmlFor="tenant">
                         Tenant (X-Scope-OrgID)
                     </label>

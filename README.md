@@ -46,6 +46,21 @@ curl -X POST http://127.0.0.1:8000/api/v1/exposition -H 'X-Scope-OrgID: default'
 Open <http://127.0.0.1:8000> for the UI (Overview, Metrics, Logs, Traces, Alerts, Dashboards,
 Settings).
 
+## Authentication
+
+Dashboard pages use Google OAuth when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set,
+and only accounts listed in `GOOGLE_ALLOWED_EMAILS` may sign in:
+
+```ini
+GOOGLE_CLIENT_ID=<client-id>
+GOOGLE_CLIENT_SECRET=<client-secret>
+GOOGLE_ALLOWED_EMAILS=alice@example.com,bob@example.com
+```
+
+Register `${APP_URL}/auth/google/callback` as an authorized redirect URI in Google Cloud Console.
+`GOOGLE_ALLOWED_EMAILS` also accepts `*@domain` entries. Leave the client ID/secret empty to keep
+the dashboard open for local development. See `docs/configuration.md` for details.
+
 ## S3 credentials
 
 S3 access is configured from `~/teleuploader-s3-credentials.txt` into `.env`:

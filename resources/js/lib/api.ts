@@ -84,11 +84,25 @@ export interface Silence {
     comment: string;
 }
 
+export interface AuthUser {
+    id: number;
+    name: string;
+    email: string;
+    avatar: string | null;
+}
+
+export interface AuthState {
+    user: AuthUser | null;
+    googleEnabled: boolean;
+}
+
 export interface SharedProps {
     projects: Project[];
     tenants: TenantInfo[];
     storageMode: string;
     version: string;
+    status?: string | null;
+    auth?: AuthState;
     [key: string]: unknown;
 }
 
