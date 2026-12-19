@@ -24,7 +24,7 @@
         "react-dom": "^19.3.0",
         "tailwindcss": "^4.3.3",
         "typescript": "^5.9.3",
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000"
     },
     "devDependencies": {
         "@types/node": "^26.6.12",
@@ -34,7 +34,7 @@
         "vite-plus": "1.11.0"
     },
     "overrides": {
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000"
     },
     "engines": {
         "node": "^22.18.0 || ^24.11.0 || >=26.0.0"

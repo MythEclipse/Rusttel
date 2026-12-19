@@ -698,8 +698,7 @@ function Heatmap({ series }: { series: MatrixSeries[] }) {
     );
 }
 
-function Sparkline({ series, variableNames }: { series: MatrixSeries[]; variableNames: string[] }) {
-    void variableNames;
+function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSeries[]; variableNames: string[] }) {
     if (series.length === 0) return <p className="text-xs text-slate-500">No data.</p>;
     const width = 480;
     const height = 140;
