@@ -25,6 +25,8 @@ Versions are assigned when releases are tagged; entries below are grouped under
   the default Rusttel tenant.
 - Read handlers now rescan block directories when they change, so blocks flushed by the
   scheduler (including scraped metrics) are immediately queryable from the web process.
+- Scheduler scrapes now run on the first tick: the due check no longer overflows when a
+  target has never been scraped, so GitFerrum, TeleUploader and Rusttel metrics are collected.
 - Dependabot auto-merge and CodeQL workflows from the ops template.
 
 ### Changed

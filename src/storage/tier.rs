@@ -183,10 +183,6 @@ pub async fn evict_hot_blocks(
     let cutoff = now_ms - config.hot_retention_ms;
     let mut evicted = 0usize;
     for meta in tsdb.local_blocks_meta() {
-        eprintln!(
-            "rusttel:evict-check tenant={tenant} ulid={} max_time={} cutoff={} hot_retention_ms={}",
-            meta.ulid, meta.max_time, cutoff, config.hot_retention_ms
-        );
         if meta.max_time >= cutoff {
             continue;
         }
