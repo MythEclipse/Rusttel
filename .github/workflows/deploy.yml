@@ -13,227 +13,227 @@ name: Deploy
 #   secrets: VPS_HOST, VPS_USER, SSH_PRIVATE_KEY
 #   variable: DEPLOY_URL (https://otel.asepharyana.my.id)
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+    push:
+        branches: [main]
+    workflow_dispatch:
 
 concurrency:
-  group: rusttel-deploy
-  cancel-in-progress: false
+    group: rusttel-deploy
+    cancel-in-progress: false
 
 permissions:
-  contents: read
+    contents: read
 
 env:
-  VPS_HOST: ${{ secrets.VPS_HOST }}
-  VPS_USER: ${{ secrets.VPS_USER }}
-  DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+    VPS_HOST: ${{ secrets.VPS_HOST }}
+    VPS_USER: ${{ secrets.VPS_USER }}
+    DEPLOY_URL: ${{ vars.DEPLOY_URL }}
 
 jobs:
-  rust:
-    name: Rust
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18-alpine
+    rust:
+        name: Rust
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    POSTGRES_PASSWORD: password
+                    POSTGRES_DB: laravel
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
         env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: laravel
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-      CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
-    steps:
-      - uses: actions/checkout@v7
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+        steps:
+            - uses: actions/checkout@v7
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+            - uses: dtolnay/rust-toolchain@stable
+              with:
+                  components: rustfmt, clippy
 
-      - name: Check formatting
-        run: cargo fmt --check
+            - name: Check formatting
+              run: cargo fmt --check
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  cache-on-failure: true
 
-      - name: Lint
-        run: cargo clippy --all-targets -- -D warnings
+            - name: Lint
+              run: cargo clippy --all-targets -- -D warnings
 
-      - name: Test
-        run: cargo test
+            - name: Test
+              run: cargo test
 
-  frontend:
-    name: Frontend
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+    frontend:
+        name: Frontend
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+            - name: Install dependencies
+              run: npm ci
 
-      - name: Typecheck
-        run: npm run types:check
+            - name: Typecheck
+              run: npm run types:check
 
-      - name: Lint and format
-        run: npm run check
+            - name: Lint and format
+              run: npm run check
 
-      - name: Build assets
-        run: npm run build
+            - name: Build assets
+              run: npm run build
 
-  build:
-    name: Build release payload
-    needs: [rust, frontend]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+    build:
+        name: Build release payload
+        needs: [rust, frontend]
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
 
-      - uses: dtolnay/rust-toolchain@stable
+            - uses: dtolnay/rust-toolchain@stable
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  cache-on-failure: true
 
-      - name: Build the release binary
-        run: cargo build --release --locked
+            - name: Build the release binary
+              run: cargo build --release --locked
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
 
-      - name: Install the dashboard's dependencies
-        run: npm ci
+            - name: Install the dashboard's dependencies
+              run: npm ci
 
-      - name: Build the dashboard
-        run: npm run build
+            - name: Build the dashboard
+              run: npm run build
 
-      - name: Assemble the release payload
-        run: |
-          set -euo pipefail
-          rm -rf payload
-          mkdir -p payload/public payload/resources payload/config payload/deploy payload/database
-          cp target/release/rusttel payload/rusttel
-          chmod 0755 payload/rusttel
-          cp -a public/. payload/public/
-          rm -f payload/public/hot
-          cp -a resources/views payload/resources/views
-          cp -a config/. payload/config/
-          cp -a deploy/systemd payload/deploy/systemd
-          cp -a database/. payload/database/
-          tar -C payload -czf payload.tar.gz .
-          sha256sum payload.tar.gz | awk '{print $1}' > payload.sha256
-          ls -l payload.tar.gz payload.sha256
-          find payload -maxdepth 3 | sort | head -40
+            - name: Assemble the release payload
+              run: |
+                  set -euo pipefail
+                  rm -rf payload
+                  mkdir -p payload/public payload/resources payload/config payload/deploy payload/database
+                  cp target/release/rusttel payload/rusttel
+                  chmod 0755 payload/rusttel
+                  cp -a public/. payload/public/
+                  rm -f payload/public/hot
+                  cp -a resources/views payload/resources/views
+                  cp -a config/. payload/config/
+                  cp -a deploy/systemd payload/deploy/systemd
+                  cp -a database/. payload/database/
+                  tar -C payload -czf payload.tar.gz .
+                  sha256sum payload.tar.gz | awk '{print $1}' > payload.sha256
+                  ls -l payload.tar.gz payload.sha256
+                  find payload -maxdepth 3 | sort | head -40
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: rusttel-release
-          path: |
-            payload.tar.gz
-            payload.sha256
-          retention-days: 14
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: rusttel-release
+                  path: |
+                      payload.tar.gz
+                      payload.sha256
+                  retention-days: 14
 
-  deploy:
-    name: Deploy
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v7
+    deploy:
+        name: Deploy
+        needs: build
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        permissions:
+            contents: read
+            actions: read
+        steps:
+            - uses: actions/checkout@v7
 
-      - name: Resolve the artifact id
-        id: artifact
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          response="$(curl --fail --silent --show-error \
-            --retry 3 --retry-delay 2 --retry-all-errors \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts")"
-          id="$(printf '%s' "$response" | jq -r '.artifacts[] | select(.name=="rusttel-release") | .id' | head -1)"
-          [ -n "$id" ] || { echo "::error::no rusttel-release artifact on this run"; exit 1; }
-          echo "id=$id" >> "$GITHUB_OUTPUT"
-          echo "artifact $id"
+            - name: Resolve the artifact id
+              id: artifact
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  set -euo pipefail
+                  response="$(curl --fail --silent --show-error \
+                    --retry 3 --retry-delay 2 --retry-all-errors \
+                    -H "Authorization: Bearer $GH_TOKEN" \
+                    -H "Accept: application/vnd.github+json" \
+                    "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts")"
+                  id="$(printf '%s' "$response" | jq -r '.artifacts[] | select(.name=="rusttel-release") | .id' | head -1)"
+                  [ -n "$id" ] || { echo "::error::no rusttel-release artifact on this run"; exit 1; }
+                  echo "id=$id" >> "$GITHUB_OUTPUT"
+                  echo "artifact $id"
 
-      - name: Install the deploy key
-        env:
-          KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          sed -i 's/\r$//' ~/.ssh/deploy_key
-          ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null
-          for attempt in 1 2 3 4 5; do
-            if ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null && [ -s ~/.ssh/known_hosts ]; then
-              break
-            fi
-            if [ "$attempt" = "5" ]; then
-              echo "::error::could not read host key for $VPS_HOST after 5 attempts"
-              exit 1
-            fi
-            sleep $((attempt * 3))
-          done
+            - name: Install the deploy key
+              env:
+                  KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p ~/.ssh
+                  chmod 700 ~/.ssh
+                  printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+                  chmod 600 ~/.ssh/deploy_key
+                  sed -i 's/\r$//' ~/.ssh/deploy_key
+                  ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null
+                  for attempt in 1 2 3 4 5; do
+                    if ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null && [ -s ~/.ssh/known_hosts ]; then
+                      break
+                    fi
+                    if [ "$attempt" = "5" ]; then
+                      echo "::error::could not read host key for $VPS_HOST after 5 attempts"
+                      exit 1
+                    fi
+                    sleep $((attempt * 3))
+                  done
 
-      - name: Ship the deploy script and token
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
-            "$VPS_USER@$VPS_HOST" 'umask 077; cat > /tmp/rusttel-deploy.sh' < deploy/deploy.sh
-          printf '%s' "$GH_TOKEN" | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
-            "$VPS_USER@$VPS_HOST" 'umask 077; cat > /tmp/rusttel-gh-token'
+            - name: Ship the deploy script and token
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  set -euo pipefail
+                  ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
+                    "$VPS_USER@$VPS_HOST" 'umask 077; cat > /tmp/rusttel-deploy.sh' < deploy/deploy.sh
+                  printf '%s' "$GH_TOKEN" | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
+                    "$VPS_USER@$VPS_HOST" 'umask 077; cat > /tmp/rusttel-gh-token'
 
-      - name: Deploy on orangevps
-        run: |
-          set -euo pipefail
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
-            "$VPS_USER@$VPS_HOST" \
-            "bash /tmp/rusttel-deploy.sh ${{ steps.artifact.outputs.id }} ${{ github.repository }} ${{ github.sha }}"
+            - name: Deploy on orangevps
+              run: |
+                  set -euo pipefail
+                  ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
+                    "$VPS_USER@$VPS_HOST" \
+                    "bash /tmp/rusttel-deploy.sh ${{ steps.artifact.outputs.id }} ${{ github.repository }} ${{ github.sha }}"
 
-      - name: Verify the public URL
-        run: |
-          set -euo pipefail
-          ok=0
-          for attempt in $(seq 1 12); do
-            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
-                     "$DEPLOY_URL/up" || echo 000)
-            echo "attempt $attempt: $DEPLOY_URL/up -> $code"
-            if [ "$code" = "200" ]; then ok=1; break; fi
-            sleep 5
-          done
-          if [ "$ok" != "1" ]; then
-            echo "::error::$DEPLOY_URL/up did not return 200"
-            exit 1
-          fi
-          echo "$DEPLOY_URL is serving"
+            - name: Verify the public URL
+              run: |
+                  set -euo pipefail
+                  ok=0
+                  for attempt in $(seq 1 12); do
+                    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
+                             "$DEPLOY_URL/up" || echo 000)
+                    echo "attempt $attempt: $DEPLOY_URL/up -> $code"
+                    if [ "$code" = "200" ]; then ok=1; break; fi
+                    sleep 5
+                  done
+                  if [ "$ok" != "1" ]; then
+                    echo "::error::$DEPLOY_URL/up did not return 200"
+                    exit 1
+                  fi
+                  echo "$DEPLOY_URL is serving"
 
-      - name: Clean up staging and the token
-        if: always()
-        run: |
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
-            "$VPS_USER@$VPS_HOST" \
-            'rm -rf /tmp/rusttel-deploy.sh /tmp/rusttel-gh-token /tmp/rusttel-payload /tmp/rusttel-artifact /tmp/rusttel-payload.zip' || true
+            - name: Clean up staging and the token
+              if: always()
+              run: |
+                  ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 \
+                    "$VPS_USER@$VPS_HOST" \
+                    'rm -rf /tmp/rusttel-deploy.sh /tmp/rusttel-gh-token /tmp/rusttel-payload /tmp/rusttel-artifact /tmp/rusttel-payload.zip' || true

@@ -5,8 +5,21 @@ use app::tsdb::Tsdb;
 use app::tsdb::labels::Matcher;
 use laravel::testing::prelude::*;
 
+fn s3_configured() -> bool {
+    let non_empty = |key: &str| {
+        std::env::var(key)
+            .map(|value| !value.trim().is_empty())
+            .unwrap_or(false)
+    };
+    non_empty("AWS_BUCKET") && (non_empty("AWS_DEFAULT_REGION") || non_empty("AWS_REGION"))
+}
+
 #[laravel::test]
 async fn s3_store_round_trip(_app: Application) {
+    if !s3_configured() {
+        eprintln!("skipping s3_store_round_trip: S3 is not configured");
+        return;
+    }
     let store = S3Store::new();
     let prefix = format!("tests/{}/", ulid::Ulid::generate().to_string().to_lowercase());
     let key = format!("{prefix}hello.txt");
@@ -21,6 +34,10 @@ async fn s3_store_round_trip(_app: Application) {
 
 #[laravel::test]
 async fn tiered_upload_evict_and_prefetch(_app: Application) {
+    if !s3_configured() {
+        eprintln!("skipping tiered_upload_evict_and_prefetch: S3 is not configured");
+        return;
+    }
     let tenant = format!("tier-{}", ulid::Ulid::generate().to_string().to_lowercase());
     let root = std::env::temp_dir().join(format!("rusttel-tier-{}", ulid::Ulid::generate()));
     let store = S3Store::new();
