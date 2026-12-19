@@ -21,7 +21,13 @@ pub async fn flush_all() -> Result<(usize, usize, usize), String> {
     let mut traces_flushed = 0usize;
     for tenant in crate::tsdb::known_tenants() {
         if let Ok(tsdb) = crate::tsdb::for_tenant(&tenant) {
-            if tsdb.flush()?.is_some() {
+            let flushed = tsdb.flush()?;
+            eprintln!(
+                "rusttel:flush tenant={tenant} flushed={} head={:?}",
+                flushed.is_some(),
+                tsdb.head_stats()
+            );
+            if flushed.is_some() {
                 blocks += 1;
             }
             let _ = tiering::after_write(&tenant, &tsdb).await;
