@@ -21,7 +21,7 @@ Versions are assigned when releases are tagged; entries below are grouped under
   `https://otel.asepharyana.my.id`, with artifact-pull deployment, migrations,
   systemd web and scheduler units, health checks, and automatic rollback.
 - Scrape jobs for GitFerrum (`https://git.imrnes.team/metrics`) and TeleUploader
-  (`127.0.0.1:4000/metrics`) so their Laravel for Rust process metrics appear in
+  (`https://upload.asepharyana.my.id/metrics`) so their Laravel for Rust process metrics appear in
   the default Rusttel tenant.
 - Dependabot auto-merge and CodeQL workflows from the ops template.
 
