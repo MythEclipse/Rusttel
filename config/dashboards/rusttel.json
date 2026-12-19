@@ -1,0 +1,61 @@
+{
+    "uid": "rusttel-self",
+    "title": "Rusttel self-monitoring",
+    "folder": "Rusttel",
+    "tags": ["rusttel", "dogfood"],
+    "variables": [
+        {
+            "name": "tenant",
+            "type": "query",
+            "query": "label_values(rusttel_tsdb_head_series, tenant)",
+            "default": "default"
+        },
+        {
+            "name": "interval",
+            "type": "interval",
+            "values": ["15s", "30s", "1m", "5m"],
+            "default": "30s"
+        }
+    ],
+    "panels": [
+        {
+            "type": "stat",
+            "title": "Up",
+            "query": "rusttel_up"
+        },
+        {
+            "type": "stat",
+            "title": "Tenants",
+            "query": "rusttel_tenants"
+        },
+        {
+            "type": "timeseries",
+            "title": "Head series by tenant",
+            "query": "rusttel_tsdb_head_series{tenant=\"$tenant\"}"
+        },
+        {
+            "type": "timeseries",
+            "title": "Head samples by tenant",
+            "query": "rusttel_tsdb_head_samples{tenant=\"$tenant\"}"
+        },
+        {
+            "type": "timeseries",
+            "title": "Local blocks and chunks",
+            "query": "sum(rusttel_tsdb_local_blocks{tenant=\"$tenant\"}) + sum(rusttel_log_chunks{tenant=\"$tenant\"}) + sum(rusttel_trace_blocks{tenant=\"$tenant\"})"
+        },
+        {
+            "type": "table",
+            "title": "Storage per tenant",
+            "query": "rusttel_tsdb_local_blocks"
+        },
+        {
+            "type": "service-map",
+            "title": "Service map"
+        },
+        {
+            "type": "text",
+            "title": "Notes",
+            "query": "Rusttel self-monitoring dashboard provisioned from config/dashboards/rusttel.json. Scrape /metrics for the raw series."
+        }
+    ]
+}

@@ -1,0 +1,29 @@
+{
+    "resourceMetrics": [
+        {
+            "resource": { "attributes": [{ "key": "service.name", "value": { "stringValue": "checkout" } }] },
+            "scopeMetrics": [
+                {
+                    "scope": { "name": "fixture" },
+                    "metrics": [
+                        {
+                            "name": "checkout_orders_total",
+                            "unit": "1",
+                            "sum": {
+                                "dataPoints": [
+                                    {
+                                        "attributes": [{ "key": "status", "value": { "stringValue": "paid" } }],
+                                        "timeUnixNano": "1766000000000000000",
+                                        "asInt": "5"
+                                    }
+                                ],
+                                "aggregationTemporality": 2,
+                                "isMonotonic": true
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

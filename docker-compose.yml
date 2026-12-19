@@ -1,0 +1,53 @@
+services:
+    postgres:
+        image: postgres:17-alpine
+        environment:
+            POSTGRES_DB: rusttel
+            POSTGRES_USER: postgres
+            POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+            - '5432:5432'
+        volumes:
+            - rusttel-pg:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U postgres -d rusttel']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+    rusttel:
+        build: .
+        depends_on:
+            postgres:
+                condition: service_healthy
+        env_file:
+            - .env
+        environment:
+            DATABASE_URL: postgres://postgres@postgres:5432/rusttel
+            TELEMETRY_STORAGE: ${TELEMETRY_STORAGE:-tiered}
+            HOT_RETENTION: ${HOT_RETENTION:-7d}
+            UPLOAD_POLICY: ${UPLOAD_POLICY:-on_close}
+        ports:
+            - '8000:8000'
+            - '4317:4317'
+            - '4318:4318'
+        volumes:
+            - rusttel-storage:/app/storage
+        command: ['sh', '-c', 'rusttel migrate --force && rusttel serve']
+
+    scheduler:
+        build: .
+        depends_on:
+            rusttel:
+                condition: service_started
+        env_file:
+            - .env
+        environment:
+            DATABASE_URL: postgres://postgres@postgres:5432/rusttel
+        volumes:
+            - rusttel-storage:/app/storage
+        command: ['rusttel', 'schedule:work']
+
+volumes:
+    rusttel-pg:
+    rusttel-storage:

@@ -1,0 +1,15 @@
+pub mod alert_rules;
+pub mod auth;
+pub mod dashboards;
+pub mod loki;
+pub mod otlp;
+pub mod projects;
+pub mod prometheus;
+pub mod self_metrics;
+pub mod silences;
+pub mod telemetry_common;
+pub mod tempo;
+pub mod tiering;
+pub mod tokens;
+pub mod ui;
+pub mod welcome;

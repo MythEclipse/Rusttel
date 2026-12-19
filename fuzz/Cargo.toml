@@ -1,0 +1,42 @@
+[package]
+name = "rusttel-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+app = { path = ".." }
+
+[[bin]]
+name = "chunk_decode"
+path = "fuzz_targets/chunk_decode.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "promql_parse"
+path = "fuzz_targets/promql_parse.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "logql_parse"
+path = "fuzz_targets/logql_parse.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "traceql_parse"
+path = "fuzz_targets/traceql_parse.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "exposition_parse"
+path = "fuzz_targets/exposition_parse.rs"
+test = false
+doc = false

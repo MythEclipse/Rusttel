@@ -1,0 +1,11 @@
+{
+    "streams": [
+        {
+            "stream": { "job": "api", "level": "error" },
+            "values": [
+                ["1766000000000000000", "request failed: upstream timeout"],
+                ["1766000001000000000", "request succeeded"]
+            ]
+        }
+    ]
+}

@@ -1,0 +1,66 @@
+# Rusttel collector pipeline configuration.
+# Run with: laravel collector:run --config=config/collector.yaml
+receivers:
+    otlp:
+        protocols:
+            grpc:
+                endpoint: 0.0.0.0:4317
+            http:
+                endpoint: 0.0.0.0:4318
+    prometheus:
+        scrape_interval: 15s
+        targets:
+            - job: rusttel
+              url: http://127.0.0.1:8000/metrics
+              labels:
+                  env: local
+
+processors:
+    memory_limiter:
+        limit_mib: 512
+        check_interval: 1s
+    batch:
+        timeout: 5s
+        send_batch_size: 1024
+    resource:
+        attributes:
+            deployment.environment: local
+    attributes:
+        actions:
+            - key: collector
+              value: rusttel
+              action: upsert
+    filter:
+        metrics_exclude: '^go_gc_'
+        logs_exclude: '(?i)healthcheck'
+        traces_exclude: '^GET /up$'
+    probabilistic_sampler:
+        sampling_percentage: 100
+    tail_sampling:
+        max_traces: 500
+        error_always: true
+    transform:
+        statements:
+            - set: 'resource.collected_by'
+              value: rusttel-collector
+
+exporters:
+    debug: {}
+    rusttel:
+        tenant: default
+
+service:
+    pipelines:
+        metrics:
+            receivers: [otlp, prometheus]
+            processors: [memory_limiter, resource, attributes, filter, transform, batch]
+            exporters: [rusttel]
+        logs:
+            receivers: [otlp]
+            processors: [memory_limiter, resource, attributes, filter, transform, batch]
+            exporters: [rusttel]
+        traces:
+            receivers: [otlp]
+            processors:
+                [memory_limiter, resource, attributes, filter, transform, probabilistic_sampler, tail_sampling, batch]
+            exporters: [rusttel]

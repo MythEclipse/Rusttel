@@ -1,0 +1,60 @@
+[package]
+name = "rusttel"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+[dependencies]
+async-trait = "0.1.92"
+axum = "0.8.9"
+base64 = "0.23.1"
+bytes = "1.12.2"
+chrono = "0.4.46"
+crc32c = "0.6.9"
+flate2 = "1.1.11"
+laravel-rust = { version = "0.4", features = ["database-postgres", "redis", "sqs", "s3", "opentelemetry"] }
+mimalloc = "0.1"
+opentelemetry-proto = { version = "0.33.1", default-features = false, features = [
+    "gen-tonic",
+    "trace",
+    "logs",
+    "metrics",
+    "with-serde",
+] }
+prost = "0.14.6"
+rand = "0.10.5"
+regex = "1.13.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9.34"
+sha2 = "0.11.3"
+snap = "1.1.2"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "signal"] }
+tokio-stream = { version = "0.1.19", features = ["net"] }
+tonic = { version = "0.14.11", features = ["transport"] }
+tracing = "0.1"
+ulid = { version = "3.0.0", features = ["std"] }
+uuid = { version = "1.29.3", features = ["v4"] }
+xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
+zstd = "0.14.5"
+
+# Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[dev-dependencies]
+criterion = "0.8.2"
+proptest = "1.12.0"
+
+[[bench]]
+name = "tsdb"
+harness = false

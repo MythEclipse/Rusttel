@@ -1,0 +1,11 @@
+{
+    "uid": "fixture-dashboard",
+    "title": "Fixture dashboard",
+    "folder": "Fixtures",
+    "tags": ["fixture"],
+    "variables": [{ "name": "job", "type": "custom", "values": ["api"], "default": "api" }],
+    "panels": [
+        { "type": "timeseries", "title": "Requests", "query": "rate(http_requests_total{job=\"$job\"}[5m])" },
+        { "type": "stat", "title": "Up", "query": "rusttel_up" }
+    ]
+}

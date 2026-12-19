@@ -1,0 +1,7 @@
+# HELP http_requests_total Total HTTP requests.
+# TYPE http_requests_total counter
+http_requests_total{job="api",method="GET",status="200"} 1027
+http_requests_total{job="api",method="POST",status="500"} 3
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes{job="api"} 1.048576e+07
