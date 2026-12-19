@@ -89,6 +89,10 @@ pub fn load_config() -> Result<ScrapeConfig, String> {
     serde_yaml::from_str(&text).map_err(|error| format!("parse {}: {error}", path.display()))
 }
 
+fn is_due(last_ms: i64, now_ms: i64, interval_ms: i64) -> bool {
+    last_ms == i64::MIN || now_ms.saturating_sub(last_ms) >= interval_ms
+}
+
 fn interval_ms(job: &ScrapeJob) -> i64 {
     job.scrape_interval
         .as_deref()
@@ -479,7 +483,7 @@ pub async fn scrape_all(force: bool) -> Result<ScrapeReport, String> {
                         .ok()
                         .and_then(|map| map.get(&key).copied())
                         .unwrap_or(i64::MIN);
-                    if now_ms - last < interval {
+                    if !is_due(last, now_ms, interval) {
                         continue;
                     }
                 }
@@ -530,6 +534,13 @@ pub fn configured_tenants() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn first_scrape_is_due_and_interval_is_enforced() {
+        assert!(is_due(i64::MIN, 1_000, 15_000));
+        assert!(!is_due(990_000, 1_000_000, 15_000));
+        assert!(is_due(985_000, 1_000_000, 15_000));
+    }
 
     #[test]
     fn blocks_private_and_loopback_targets() {

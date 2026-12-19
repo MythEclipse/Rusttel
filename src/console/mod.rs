@@ -6,24 +6,15 @@ pub mod telemetry;
 use laravel::schedule::{self, Schedule};
 
 async fn flush_tick() -> laravel::Result<()> {
-    match telemetry::flush_all().await {
-        Ok((blocks, logs, traces)) => {
-            eprintln!("rusttel:flush result blocks={blocks} logs={logs} traces={traces}");
-        }
-        Err(error) => eprintln!("rusttel:flush failed: {error}"),
+    if let Err(error) = telemetry::flush_all().await {
+        eprintln!("rusttel:flush failed: {error}");
     }
     Ok(())
 }
 
 async fn scrape_tick() -> laravel::Result<()> {
-    match crate::scrape::scrape_all(false).await {
-        Ok(report) => {
-            eprintln!(
-                "rusttel:scrape result targets={} up={} down={} samples={} errors={:?}",
-                report.targets, report.up, report.down, report.samples, report.errors
-            );
-        }
-        Err(error) => eprintln!("rusttel:scrape failed: {error}"),
+    if let Err(error) = crate::scrape::scrape_all(false).await {
+        eprintln!("rusttel:scrape failed: {error}");
     }
     Ok(())
 }
