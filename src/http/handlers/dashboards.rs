@@ -7,7 +7,10 @@ use serde_json::json;
 use crate::models::Dashboard;
 
 use super::auth::resolve_project;
-use super::telemetry_common::{bad_request, internal_error, parse_json};
+use super::telemetry_common::{bad_request, internal_error, parse_json, tenant_of};
+
+pub const AUTO_DASHBOARD_UID: &str = "auto-all-stats";
+const AUTO_DASHBOARD_TITLE: &str = "All stats (auto)";
 
 #[derive(Deserialize)]
 struct DashboardInput {
@@ -62,6 +65,107 @@ pub async fn store(request: Request) -> Response {
         folder,
         version: 1,
         tags: input.tags,
+    })
+    .await
+    {
+        Ok(dashboard) => (StatusCode::CREATED, Json(json!({ "data": dashboard }))).into_response(),
+        Err(error) => internal_error(error.to_string()),
+    }
+}
+
+/// Generates (or refreshes) the automatic dashboard containing one timeseries panel for
+/// every metric currently known in the tenant. It is idempotent: when the metric set has not
+/// changed, the stored dashboard is returned without bumping its version.
+pub async fn auto_generate(request: Request) -> Response {
+    let project = match resolve_project(&request).await {
+        Ok(project) => project,
+        Err(response) => return response,
+    };
+    let tenant = tenant_of(&request).await;
+    let tsdb = match crate::tsdb::for_tenant(&tenant) {
+        Ok(tsdb) => tsdb,
+        Err(error) => return internal_error(error),
+    };
+    if let Err(error) = tsdb.sync_blocks() {
+        return internal_error(error);
+    }
+
+    let metrics = tsdb.label_values("__name__");
+    let mut panels: Vec<serde_json::Value> = metrics
+        .into_iter()
+        .filter(|metric| !metric.is_empty())
+        .map(|metric| {
+            json!({
+                "type": "timeseries",
+                "title": metric,
+                "query": metric,
+            })
+        })
+        .collect();
+    if panels.is_empty() {
+        panels.push(json!({
+            "type": "text",
+            "title": "No metrics yet",
+            "text": "No metrics have been ingested or scraped for this tenant yet.",
+        }));
+    }
+    let title = AUTO_DASHBOARD_TITLE.to_string();
+    let folder = "Auto".to_string();
+    let tags = json!(["auto", "metrics", "all-stats"]);
+
+    let existing = match Dashboard::query()
+        .filter(Dashboard::project_id.eq(project.id) & Dashboard::uid.eq(AUTO_DASHBOARD_UID))
+        .first()
+        .await
+    {
+        Ok(existing) => existing,
+        Err(error) => return internal_error(error.to_string()),
+    };
+
+    if let Some(mut dashboard) = existing {
+        let unchanged = dashboard.panels == serde_json::Value::Array(panels.clone())
+            && dashboard.title == title
+            && dashboard.folder == folder
+            && dashboard.tags.as_ref() == Some(&tags);
+        if unchanged {
+            return Json(json!({ "data": dashboard })).into_response();
+        }
+        let version = dashboard.version + 1;
+        let panels_value = serde_json::Value::Array(panels);
+        if let Err(error) = update!(dashboard {
+            title,
+            panels: panels_value,
+            variables: None,
+            folder,
+            tags,
+            version
+        })
+        .await
+        {
+            return internal_error(error.to_string());
+        }
+        match Dashboard::query()
+            .filter(Dashboard::project_id.eq(project.id) & Dashboard::uid.eq(AUTO_DASHBOARD_UID))
+            .first()
+            .await
+        {
+            Ok(Some(dashboard)) => return Json(json!({ "data": dashboard })).into_response(),
+            Ok(None) => {
+                return (StatusCode::NOT_FOUND, Json(json!({ "error": "dashboard not found" }))).into_response();
+            }
+            Err(error) => return internal_error(error.to_string()),
+        }
+    }
+
+    match create!(Dashboard {
+        project_id: project.id,
+        uid: AUTO_DASHBOARD_UID.to_string(),
+        title,
+        panels: serde_json::Value::Array(panels),
+        variables: None,
+        folder,
+        version: 1,
+        tags: Some(tags),
     })
     .await
     {
