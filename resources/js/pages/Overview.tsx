@@ -19,21 +19,20 @@ export default function Overview(props: SharedProps & { alertRules: number; acti
 
     return (
         <Layout title="Overview">
-            <Panel className="panel-enter grid grid-cols-2 divide-line lg:grid-cols-4 lg:divide-x">
-                {stats.map((stat) => (
-                    <div
-                        key={stat.label}
-                        className="border-b border-line p-5 last:border-b-0 even:border-l even:border-l-line lg:border-b-0 lg:border-l-0 lg:border-r lg:last:border-r-0"
-                    >
-                        <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10px] tracking-[0.04em] text-faint">{stat.label}</span>
-                            <Badge tone={stat.tone}>{stat.tone === 'danger' ? 'firing' : 'live'}</Badge>
+            <Panel className="panel-enter overflow-hidden p-0">
+                <div className="grid grid-cols-2 gap-px bg-line lg:grid-cols-4">
+                    {stats.map((stat) => (
+                        <div key={stat.label} className="bg-panel p-5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-[10px] tracking-[0.04em] text-faint">{stat.label}</span>
+                                <Badge tone={stat.tone}>{stat.tone === 'danger' ? 'firing' : 'live'}</Badge>
+                            </div>
+                            <div className="mt-3 font-serif text-5xl leading-none tabular-nums text-ink sm:text-6xl">
+                                {stat.value}
+                            </div>
                         </div>
-                        <div className="mt-3 font-serif text-5xl leading-none tabular-nums text-ink sm:text-6xl">
-                            {stat.value}
-                        </div>
-                    </div>
-                ))}
+                    ))}
+                </div>
             </Panel>
 
             <section className="mt-8">
