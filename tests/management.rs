@@ -89,7 +89,13 @@ async fn auto_dashboard_tracks_all_metrics(app: Application) {
         .assert_created();
     app.post("/api/v1/exposition")
         .header("x-scope-orgid", &slug)
-        .body("up{job=\"api\"} 1\nhttp_requests_total{job=\"api\"} 3\n")
+        .body(
+            "up{job=\"api\"} 1\n\
+             http_requests_total{job=\"api\"} 3\n\
+             gitferrum_http_request_latency_seconds_bucket{le=\"0.5\"} 2\n\
+             gitferrum_http_request_latency_seconds_count 2\n\
+             gitferrum_http_request_latency_seconds_sum 1\n",
+        )
         .await
         .assert_no_content();
 
@@ -99,16 +105,34 @@ async fn auto_dashboard_tracks_all_metrics(app: Application) {
     assert_eq!(body["data"]["uid"], "auto-all-stats");
     assert_eq!(body["data"]["version"], 1);
     let panels = body["data"]["panels"].as_array().unwrap();
-    assert_eq!(panels.len(), 2);
     assert!(
         panels
             .iter()
-            .any(|panel| panel["title"] == "up" && panel["query"] == "up")
+            .any(|panel| panel["type"] == "section" && panel["title"] == "Overview")
     );
     assert!(
         panels
             .iter()
-            .any(|panel| panel["title"] == "http_requests_total" && panel["query"] == "http_requests_total")
+            .any(|panel| panel["title"] == "Targets up" && panel["query"] == "sum(up)")
+    );
+    assert!(panels.iter().any(|panel| {
+        panel["title"] == "http_requests_total"
+            && panel["query"]
+                .as_str()
+                .unwrap_or("")
+                .contains("rate(http_requests_total[5m])")
+    }));
+    assert!(panels.iter().any(|panel| {
+        panel["title"] == "gitferrum_http_request_latency_seconds p95"
+            && panel["query"]
+                .as_str()
+                .unwrap_or("")
+                .contains("histogram_quantile(0.95")
+    }));
+    assert!(
+        !panels
+            .iter()
+            .any(|panel| panel["title"] == "gitferrum_http_request_latency_seconds_bucket")
     );
 
     let response = app.post("/api/dashboards/auto").header("x-scope-orgid", &slug).await;
@@ -124,7 +148,6 @@ async fn auto_dashboard_tracks_all_metrics(app: Application) {
     response.assert_ok();
     assert_eq!(response.json()["data"]["version"], 2);
     let panels = response.json()["data"]["panels"].as_array().unwrap().clone();
-    assert_eq!(panels.len(), 3);
     assert!(panels.iter().any(|panel| panel["title"] == "new_metric"));
 
     app.get("/api/dashboards/auto-all-stats")

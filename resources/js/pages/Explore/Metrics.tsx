@@ -183,8 +183,10 @@ function Chart({ series }: { series: MatrixSeries[] }) {
     const maxValue = Math.max(...allValues);
     const spanTime = maxTime - minTime || 1;
     const spanValue = maxValue - minValue || 1;
+    const flat = maxValue === minValue;
     const x = (time: number) => padding + ((time - minTime) / spanTime) * (width - padding * 2);
-    const y = (value: number) => height - padding - ((value - minValue) / spanValue) * (height - padding * 2);
+    const y = (value: number) =>
+        flat ? height / 2 : height - padding - ((value - minValue) / spanValue) * (height - padding * 2);
 
     return (
         <div>

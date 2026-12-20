@@ -26,7 +26,10 @@ Versions are assigned when releases are tagged; entries below are grouped under
 - Dependabot auto-merge and CodeQL workflows from the ops template.
 - Automatic "All stats (auto)" dashboard: `POST /api/dashboards/auto` generates one
   timeseries panel per metric in the tenant, updates idempotently as new metrics arrive,
-  and is created automatically from the Dashboards page.
+  and is created automatically from the Dashboards page. The generator groups metrics into
+  Overview/GitFerrum/TeleUploader/Rusttel/Scrape sections, converts counters to 5m rates,
+  turns histogram buckets into p95 panels, process start times into uptime stats and scalar
+  Rusttel gauges into stat panels; the dashboard grid is denser with section headers.
 
 ### Changed
 
