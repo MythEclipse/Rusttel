@@ -508,7 +508,7 @@ export default function DashboardShow({ uid }: { uid: string }) {
                     return (
                         <PanelBox
                             key={index}
-                            className={cn('panel-enter min-w-0 p-4', span)}
+                            className={cn('panel-enter min-w-0 p-4 transition-colors hover:border-line-strong', span)}
                             style={{ animationDelay: `${Math.min(index, 10) * 25}ms` }}
                         >
                             <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-2">
@@ -813,6 +813,18 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
     const spanTime = maxTime - minTime || 1;
     const spanValue = maxValue - minValue || 1;
     const flat = maxValue === minValue;
+    const x = (time: number) => padding + ((time - minTime) / spanTime) * (width - padding * 2);
+    const y = (value: number) =>
+        flat ? height / 2 : height - padding - ((value - minValue) / spanValue) * (height - padding * 2);
+    const firstPoints = series[0].values.map(([time, value]) => [x(time), y(Number(value))] as const);
+    const areaPoints =
+        firstPoints.length > 1
+            ? [
+                  `${firstPoints[0][0]},${height - padding}`,
+                  ...firstPoints.map(([px, py]) => `${px},${py}`),
+                  `${firstPoints[firstPoints.length - 1][0]},${height - padding}`,
+              ].join(' ')
+            : '';
     return (
         <div>
             <svg viewBox={`0 0 ${width} ${height}`} className="h-36 w-full" role="img" aria-label="Panel chart">
@@ -826,23 +838,14 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
                         style={{ stroke: 'var(--color-line)', strokeDasharray: '2 5' }}
                     />
                 ))}
+                {areaPoints && <polygon points={areaPoints} style={{ fill: CHART_COLORS[0], opacity: 0.09 }} />}
                 {series.slice(0, 10).map((item, index) => (
                     <polyline
                         key={index}
                         fill="none"
                         strokeWidth="1.5"
                         style={{ stroke: CHART_COLORS[index % CHART_COLORS.length] }}
-                        points={item.values
-                            .map(([time, value]) => {
-                                const x = padding + ((time - minTime) / spanTime) * (width - padding * 2);
-                                const y = flat
-                                    ? height / 2
-                                    : height -
-                                      padding -
-                                      ((Number(value) - minValue) / spanValue) * (height - padding * 2);
-                                return `${x},${y}`;
-                            })
-                            .join(' ')}
+                        points={item.values.map(([time, value]) => `${x(time)},${y(Number(value))}`).join(' ')}
                     />
                 ))}
             </svg>
