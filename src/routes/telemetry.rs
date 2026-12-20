@@ -61,6 +61,7 @@ pub fn routes(route: &mut Router) {
 
     route.get("/api/dashboards", dashboards::index);
     route.post("/api/dashboards", dashboards::store);
+    route.post("/api/dashboards/auto", dashboards::auto_generate);
     route.get("/api/dashboards/{uid}", dashboards::show);
     route.put("/api/dashboards/{uid}", dashboards::update);
     route.patch("/api/dashboards/{uid}", dashboards::update);

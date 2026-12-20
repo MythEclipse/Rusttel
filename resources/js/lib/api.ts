@@ -1,3 +1,5 @@
+export const AUTO_DASHBOARD_UID = 'auto-all-stats';
+
 export interface Project {
     id: number;
     name: string;

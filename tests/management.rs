@@ -81,6 +81,60 @@ async fn projects_tokens_and_dashboards(app: Application) {
 }
 
 #[laravel::test]
+async fn auto_dashboard_tracks_all_metrics(app: Application) {
+    let slug = format!("auto-{}", ulid::Ulid::generate().to_string().to_lowercase());
+    app.post("/api/projects")
+        .json(json!({ "name": "Auto", "slug": slug }))
+        .await
+        .assert_created();
+    app.post("/api/v1/exposition")
+        .header("x-scope-orgid", &slug)
+        .body("up{job=\"api\"} 1\nhttp_requests_total{job=\"api\"} 3\n")
+        .await
+        .assert_no_content();
+
+    let response = app.post("/api/dashboards/auto").header("x-scope-orgid", &slug).await;
+    response.assert_created();
+    let body = response.json();
+    assert_eq!(body["data"]["uid"], "auto-all-stats");
+    assert_eq!(body["data"]["version"], 1);
+    let panels = body["data"]["panels"].as_array().unwrap();
+    assert_eq!(panels.len(), 2);
+    assert!(
+        panels
+            .iter()
+            .any(|panel| panel["title"] == "up" && panel["query"] == "up")
+    );
+    assert!(
+        panels
+            .iter()
+            .any(|panel| panel["title"] == "http_requests_total" && panel["query"] == "http_requests_total")
+    );
+
+    let response = app.post("/api/dashboards/auto").header("x-scope-orgid", &slug).await;
+    response.assert_ok();
+    assert_eq!(response.json()["data"]["version"], 1);
+
+    app.post("/api/v1/exposition")
+        .header("x-scope-orgid", &slug)
+        .body("new_metric 5\n")
+        .await
+        .assert_no_content();
+    let response = app.post("/api/dashboards/auto").header("x-scope-orgid", &slug).await;
+    response.assert_ok();
+    assert_eq!(response.json()["data"]["version"], 2);
+    let panels = response.json()["data"]["panels"].as_array().unwrap().clone();
+    assert_eq!(panels.len(), 3);
+    assert!(panels.iter().any(|panel| panel["title"] == "new_metric"));
+
+    app.get("/api/dashboards/auto-all-stats")
+        .header("x-scope-orgid", &slug)
+        .await
+        .assert_ok()
+        .assert_json_path("data.uid", "auto-all-stats");
+}
+
+#[laravel::test]
 async fn alert_rules_evaluate_and_list_alerts(app: Application) {
     let slug = format!("alerts-{}", ulid::Ulid::generate().to_string().to_lowercase());
     app.post("/api/projects")

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import Layout from '../../components/Layout';
 import {
+    AUTO_DASHBOARD_UID,
     api,
     formatNumber,
     type DashboardModel,
@@ -89,10 +90,14 @@ export default function DashboardShow({ uid }: { uid: string }) {
     const [importText, setImportText] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [refreshTick, setRefreshTick] = useState(0);
+    const [refreshSeconds, setRefreshSeconds] = useState(30);
 
     async function load() {
         try {
-            const response = await api<{ data: DashboardModel }>(`/api/dashboards/${uid}`);
+            const response =
+                uid === AUTO_DASHBOARD_UID
+                    ? await api<{ data: DashboardModel }>('/api/dashboards/auto', { method: 'POST' })
+                    : await api<{ data: DashboardModel }>(`/api/dashboards/${uid}`);
             setDashboard(response.data);
             setVariablesText(JSON.stringify(response.data.variables ?? [], null, 2));
             const defaults: Record<string, string> = {};
@@ -108,6 +113,18 @@ export default function DashboardShow({ uid }: { uid: string }) {
     useEffect(() => {
         void load();
     }, [uid]);
+
+    useEffect(() => {
+        if (refreshSeconds <= 0) return;
+        const interval = setInterval(() => {
+            if (uid === AUTO_DASHBOARD_UID) {
+                void load();
+            } else {
+                setRefreshTick((tick) => tick + 1);
+            }
+        }, refreshSeconds * 1000);
+        return () => clearInterval(interval);
+    }, [refreshSeconds, uid]);
 
     useEffect(() => {
         if (!dashboard) return;
@@ -166,45 +183,48 @@ export default function DashboardShow({ uid }: { uid: string }) {
             const start = end - 3600;
             const endNs = Date.now() * 1_000_000;
             const startNs = endNs - 3600 * 1_000_000_000;
-            for (let index = 0; index < panels.length; index++) {
-                const panel = panels[index];
-                const query = panel.query ? substitute(panel.query, variables) : '';
-                try {
-                    if (panel.type === 'text' || panel.type === 'service-map' || panel.type === 'trace-list') {
-                        if (panel.type === 'text') continue;
-                        if (panel.type === 'service-map') {
-                            const response = await api<PanelResult['graph']>(
-                                `/api/service-graph?start=${startNs}&end=${endNs}`,
+            await Promise.all(
+                panels.map(async (panel, index) => {
+                    const query = panel.query ? substitute(panel.query, variables) : '';
+                    try {
+                        if (panel.type === 'text' || panel.type === 'service-map' || panel.type === 'trace-list') {
+                            if (panel.type === 'text') return;
+                            if (panel.type === 'service-map') {
+                                const response = await api<PanelResult['graph']>(
+                                    `/api/service-graph?start=${startNs}&end=${endNs}`,
+                                );
+                                next[index] = { graph: response };
+                            } else {
+                                const response = await api<{ traces: NonNullable<PanelResult['traces']> }>(
+                                    `/api/search?q=${encodeURIComponent(query)}&start=${startNs}&end=${endNs}&limit=20`,
+                                );
+                                next[index] = { traces: response.traces ?? [] };
+                            }
+                        } else if (!query) {
+                            return;
+                        } else if (panel.type === 'logs') {
+                            const response = await api<{
+                                status: string;
+                                data?: { result: { stream: Record<string, string>; values: [string, string][] }[] };
+                            }>(
+                                `/loki/api/v1/query_range?query=${encodeURIComponent(query)}&start=${startNs}&end=${endNs}&limit=100`,
                             );
-                            next[index] = { graph: response };
+                            next[index] = { logs: response.data?.result ?? [] };
                         } else {
-                            const response = await api<{ traces: NonNullable<PanelResult['traces']> }>(
-                                `/api/search?q=${encodeURIComponent(query)}&start=${startNs}&end=${endNs}&limit=20`,
+                            const response = await api<{
+                                status: string;
+                                data?: { result: MatrixSeries[] };
+                                error?: string;
+                            }>(
+                                `/api/v1/query_range?query=${encodeURIComponent(query)}&start=${start}&end=${end}&step=30s`,
                             );
-                            next[index] = { traces: response.traces ?? [] };
+                            next[index] = response.data ? { series: response.data.result } : { error: response.error };
                         }
-                    } else if (!query) {
-                        continue;
-                    } else if (panel.type === 'logs') {
-                        const response = await api<{
-                            status: string;
-                            data?: { result: { stream: Record<string, string>; values: [string, string][] }[] };
-                        }>(
-                            `/loki/api/v1/query_range?query=${encodeURIComponent(query)}&start=${startNs}&end=${endNs}&limit=100`,
-                        );
-                        next[index] = { logs: response.data?.result ?? [] };
-                    } else {
-                        const response = await api<{
-                            status: string;
-                            data?: { result: MatrixSeries[] };
-                            error?: string;
-                        }>(`/api/v1/query_range?query=${encodeURIComponent(query)}&start=${start}&end=${end}&step=30s`);
-                        next[index] = response.data ? { series: response.data.result } : { error: response.error };
+                    } catch (err) {
+                        next[index] = { error: err instanceof Error ? err.message : String(err) };
                     }
-                } catch (err) {
-                    next[index] = { error: err instanceof Error ? err.message : String(err) };
-                }
-            }
+                }),
+            );
             if (!cancelled) setResults(next);
         }
         void runAll();
@@ -334,11 +354,28 @@ export default function DashboardShow({ uid }: { uid: string }) {
                     Export JSON
                 </button>
                 <button
-                    onClick={() => setRefreshTick((tick) => tick + 1)}
+                    onClick={() => {
+                        if (uid === AUTO_DASHBOARD_UID) {
+                            void load();
+                        } else {
+                            setRefreshTick((tick) => tick + 1);
+                        }
+                    }}
                     className="rounded-md border border-slate-700 px-3 py-1 text-sm hover:bg-slate-800"
                 >
                     Refresh
                 </button>
+                <select
+                    value={refreshSeconds}
+                    onChange={(event) => setRefreshSeconds(Number(event.target.value))}
+                    className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
+                    title="Auto refresh"
+                >
+                    <option value={0}>Auto refresh: off</option>
+                    <option value={15}>Auto refresh: 15s</option>
+                    <option value={30}>Auto refresh: 30s</option>
+                    <option value={60}>Auto refresh: 1m</option>
+                </select>
                 <span className="font-mono text-xs text-slate-500">
                     {uid} · v{dashboard?.version ?? 1} · {dashboard?.folder ?? 'General'}
                 </span>

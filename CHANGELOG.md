@@ -24,6 +24,10 @@ Versions are assigned when releases are tagged; entries below are grouped under
   (`https://upload.asepharyana.my.id/metrics`) so their Laravel for Rust process metrics appear in
   the default Rusttel tenant.
 - Dependabot auto-merge and CodeQL workflows from the ops template.
+- Automatic "All stats (auto)" dashboard: `POST /api/dashboards/auto` generates one
+  timeseries panel per metric in the tenant, updates idempotently as new metrics arrive,
+  and is created automatically from the Dashboards page. Dashboards now auto-refresh
+  (30s default, configurable) and run panel queries in parallel.
 
 ### Changed
 
