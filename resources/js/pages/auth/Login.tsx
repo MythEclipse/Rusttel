@@ -29,14 +29,14 @@ export default function Login() {
                     </div>
 
                     <div className="max-w-2xl">
-                        <h1 className="text-balance font-serif text-5xl leading-[0.92] tracking-tight text-ink sm:text-6xl lg:text-7xl">
+                        <h1 className="text-balance font-serif text-5xl leading-[1.0] tracking-tight text-ink sm:text-6xl lg:text-7xl">
                             Metrics, logs and traces in one quiet console.
                         </h1>
                         <p className="mt-5 max-w-xl text-pretty text-sm leading-relaxed text-muted sm:text-base">
                             Rusttel ingests OTLP, Prometheus and Loki data into a local hot store and tiers cold blocks
                             to S3. Dashboards, queries and alerts live behind one Google account allowlist.
                         </p>
-                        <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] text-faint">
+                        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[11px] text-faint sm:flex sm:flex-wrap sm:gap-x-6">
                             <span>POST /v1/metrics</span>
                             <span>POST /v1/logs</span>
                             <span>POST /v1/traces</span>

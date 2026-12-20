@@ -26,7 +26,7 @@ export default function Welcome({ laravelVersion }: Props) {
                     <span className="font-mono text-[11px] text-faint">Laravel Rust v{laravelVersion}</span>
                 </div>
 
-                <h1 className="mt-8 max-w-3xl text-balance font-serif text-6xl leading-[0.92] tracking-tight text-ink sm:text-7xl">
+                <h1 className="mt-8 max-w-3xl text-balance font-serif text-6xl leading-[1.0] tracking-tight text-ink sm:text-7xl">
                     Rusttel is ready to collect your telemetry.
                 </h1>
                 <div className="title-rule mt-6 h-px w-full max-w-3xl" aria-hidden="true" />

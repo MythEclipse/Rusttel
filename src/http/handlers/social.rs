@@ -44,6 +44,8 @@ pub async fn show_login() -> Page {
         "auth/Login",
         props! {
             googleEnabled => google_enabled(),
+            version => env!("CARGO_PKG_VERSION"),
+            storageMode => super::tiering::storage_mode(),
         },
     )
 }
