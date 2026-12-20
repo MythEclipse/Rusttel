@@ -25,8 +25,10 @@ const assets = [
 describe('brand assets', () => {
     test.each(assets)('the $path asset is present and valid', ({ path, type }) => {
         const file = join(PUBLIC, path);
-        expect(() => readFileSync(file)).not.toThrow();
-        const contents = readFileSync(file);
+        let contents!: Buffer;
+        expect(() => {
+            contents = readFileSync(file);
+        }).not.toThrow();
         expect(contents.length).toBeGreaterThan(0);
         if (type === 'png') {
             expect(contents.subarray(0, PNG_SIGNATURE.length)).toEqual(PNG_SIGNATURE);
