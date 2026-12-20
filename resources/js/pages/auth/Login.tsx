@@ -7,40 +7,87 @@ export default function Login() {
     const googleEnabled = props.auth?.googleEnabled ?? false;
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
+        <div className="relative flex min-h-dvh overflow-hidden bg-ground text-ink">
             <Head title="Sign in · Rusttel" />
-            <div className="w-full max-w-sm rounded-xl border border-slate-800 bg-slate-900/70 p-6 shadow-xl">
-                <div className="mb-6">
-                    <span className="text-xl font-semibold tracking-tight text-white">Rusttel</span>
-                    <p className="mt-1 text-sm text-slate-400">
-                        Sign in to access metrics, logs, traces, alerts and dashboards.
-                    </p>
+            <div aria-hidden="true" className="app-grid-bg pointer-events-none fixed inset-0 -z-10" />
+
+            <div className="relative mx-auto grid w-full max-w-[1280px] grid-cols-1 items-stretch px-4 py-8 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-8 lg:py-12">
+                <div className="flex min-w-0 flex-col justify-between gap-10">
+                    <div className="flex items-center gap-3">
+                        <span className="flex size-9 items-center justify-center border border-accent/60 bg-accent-soft text-accent">
+                            <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className="size-5">
+                                <path
+                                    d="M2 19h5l3-12 4 16 4-10 3 6h5"
+                                    stroke="currentColor"
+                                    strokeWidth="1.8"
+                                    strokeLinecap="square"
+                                    strokeLinejoin="miter"
+                                />
+                            </svg>
+                        </span>
+                        <span className="font-mono text-[11px] text-faint">telemetry console · v{props.version}</span>
+                    </div>
+
+                    <div className="max-w-2xl">
+                        <h1 className="text-balance font-serif text-5xl leading-[0.92] tracking-tight text-ink sm:text-6xl lg:text-7xl">
+                            Metrics, logs and traces in one quiet console.
+                        </h1>
+                        <p className="mt-5 max-w-xl text-pretty text-sm leading-relaxed text-muted sm:text-base">
+                            Rusttel ingests OTLP, Prometheus and Loki data into a local hot store and tiers cold blocks
+                            to S3. Dashboards, queries and alerts live behind one Google account allowlist.
+                        </p>
+                        <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] text-faint">
+                            <span>POST /v1/metrics</span>
+                            <span>POST /v1/logs</span>
+                            <span>POST /v1/traces</span>
+                            <span>GET /metrics</span>
+                        </div>
+                    </div>
+
+                    <div className="hidden items-center gap-3 border-t border-line pt-4 font-mono text-[10px] text-faint lg:flex">
+                        <span className="inline-block size-1.5 rounded-full bg-accent" />
+                        storage {props.storageMode}
+                    </div>
                 </div>
 
-                {props.status ? (
-                    <div className="mb-4 rounded-md border border-amber-700/60 bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
-                        {props.status}
-                    </div>
-                ) : null}
+                <div className="flex min-w-0 items-center justify-center lg:items-center">
+                    <div className="mt-10 w-full max-w-md border border-line bg-panel p-6 sm:p-8 lg:mt-0">
+                        <div className="flex items-baseline justify-between gap-4 border-b border-line pb-4">
+                            <h2 className="font-serif text-3xl leading-none tracking-tight text-ink">Sign in</h2>
+                            <span className="font-mono text-[10px] text-faint">restricted access</span>
+                        </div>
 
-                {googleEnabled ? (
-                    <a
-                        href="/auth/google/redirect"
-                        className="flex w-full items-center justify-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-200"
-                    >
-                        Continue with Google
-                    </a>
-                ) : (
-                    <div className="rounded-md border border-slate-700 bg-slate-950/60 px-3 py-3 text-sm text-slate-400">
-                        Google sign-in is not configured. Set <code className="text-slate-200">GOOGLE_CLIENT_ID</code>,{' '}
-                        <code className="text-slate-200">GOOGLE_CLIENT_SECRET</code> and{' '}
-                        <code className="text-slate-200">GOOGLE_ALLOWED_EMAILS</code> in <code>.env</code> to enable it.
-                    </div>
-                )}
+                        {props.status ? (
+                            <div className="mt-4 border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
+                                {props.status}
+                            </div>
+                        ) : null}
 
-                <p className="mt-4 text-[11px] text-slate-500">
-                    Only Google accounts listed in <code>GOOGLE_ALLOWED_EMAILS</code> may sign in.
-                </p>
+                        <div className="mt-5">
+                            {googleEnabled ? (
+                                <a
+                                    href="/auth/google/redirect"
+                                    className="flex h-11 w-full items-center justify-center gap-2 border border-accent bg-accent px-4 text-sm font-medium text-accent-ink transition-colors hover:bg-accent/90 active:scale-[0.98]"
+                                >
+                                    Continue with Google
+                                </a>
+                            ) : (
+                                <div className="border border-line bg-sunken/60 px-3 py-3 text-sm leading-relaxed text-muted">
+                                    Google sign-in is not configured. Set{' '}
+                                    <code className="font-mono text-xs text-ink">GOOGLE_CLIENT_ID</code>,{' '}
+                                    <code className="font-mono text-xs text-ink">GOOGLE_CLIENT_SECRET</code> and{' '}
+                                    <code className="font-mono text-xs text-ink">GOOGLE_ALLOWED_EMAILS</code> in{' '}
+                                    <code className="font-mono text-xs text-ink">.env</code> to enable it.
+                                </div>
+                            )}
+                        </div>
+
+                        <p className="mt-5 text-xs leading-relaxed text-faint">
+                            Only Google accounts listed in{' '}
+                            <code className="font-mono text-[11px] text-muted">GOOGLE_ALLOWED_EMAILS</code> may sign in.
+                        </p>
+                    </div>
+                </div>
             </div>
         </div>
     );

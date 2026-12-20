@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import Layout from '../../components/Layout';
+import { CHART_COLORS, Button, ErrorBanner, Panel, SectionHeader, Select, cn, inputClass } from '../../components/ui';
 import { api, formatNumber, formatTime } from '../../lib/api';
 import { useQueryHistory } from '../../lib/history';
 
@@ -54,102 +55,120 @@ export default function Metrics() {
 
     return (
         <Layout title="Metrics">
-            <div className="flex flex-wrap items-center gap-2">
-                <input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    onKeyDown={(event) => event.key === 'Enter' && run()}
-                    placeholder="sum by (job) (rate(http_requests_total[5m]))"
-                    className="min-w-80 flex-1 rounded-md border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm"
-                />
-                <select
-                    value={minutes}
-                    onChange={(event) => setMinutes(Number(event.target.value))}
-                    className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm"
-                >
-                    <option value={15}>Last 15m</option>
-                    <option value={60}>Last 1h</option>
-                    <option value={360}>Last 6h</option>
-                    <option value={1440}>Last 24h</option>
-                </select>
-                <button
-                    onClick={run}
-                    disabled={loading}
-                    className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
-                >
-                    {loading ? 'Running…' : 'Run'}
-                </button>
-            </div>
+            <Panel className="p-4 sm:p-5">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+                    <label className="min-w-0 flex-1">
+                        <span className="mb-1 block font-mono text-[10px] tracking-[0.04em] text-faint">promql</span>
+                        <input
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            onKeyDown={(event) => event.key === 'Enter' && run()}
+                            placeholder="sum by (job) (rate(http_requests_total[5m]))"
+                            className={cn(inputClass, 'font-mono')}
+                        />
+                    </label>
+                    <div className="flex flex-wrap items-end gap-3">
+                        <label className="w-32">
+                            <span className="mb-1 block font-mono text-[10px] tracking-[0.04em] text-faint">range</span>
+                            <Select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>
+                                <option value={15}>Last 15m</option>
+                                <option value={60}>Last 1h</option>
+                                <option value={360}>Last 6h</option>
+                                <option value={1440}>Last 24h</option>
+                            </Select>
+                        </label>
+                        <Button variant="primary" onClick={run} disabled={loading}>
+                            {loading ? 'Running…' : 'Run query'}
+                        </Button>
+                    </div>
+                </div>
 
-            {history.length > 0 && (
-                <div className="mt-3 flex flex-wrap items-center gap-1 text-xs">
-                    <span className="text-slate-500">History:</span>
-                    {history.slice(0, 8).map((item) => (
+                {history.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3 font-mono text-[10px]">
+                        <span className="mr-1 text-faint">history</span>
+                        {history.slice(0, 8).map((item) => (
+                            <button
+                                key={item}
+                                type="button"
+                                onClick={() => setQuery(item)}
+                                className="max-w-64 truncate border border-line px-2 py-0.5 text-muted transition-colors hover:border-line-strong hover:text-ink"
+                                title={item}
+                            >
+                                {item}
+                            </button>
+                        ))}
                         <button
-                            key={item}
-                            onClick={() => {
-                                setQuery(item);
-                                setLoading(false);
-                            }}
-                            className="max-w-64 truncate rounded border border-slate-800 px-2 py-0.5 font-mono text-slate-400 hover:bg-slate-800"
-                            title={item}
+                            type="button"
+                            onClick={clear}
+                            className="ml-1 text-faint transition-colors hover:text-ink"
                         >
-                            {item}
+                            clear
                         </button>
-                    ))}
-                    <button onClick={clear} className="text-slate-600 hover:text-slate-400">
-                        clear
-                    </button>
-                </div>
+                    </div>
+                )}
+            </Panel>
+
+            <ErrorBanner message={error} />
+
+            {series.length > 0 && (
+                <Panel className="panel-enter mt-5">
+                    <div className="px-4 pt-4 sm:px-5">
+                        <SectionHeader title="Time series" meta={`${series.length} series · last ${minutes}m`} />
+                    </div>
+                    <div className="overflow-x-auto px-4 pb-4 sm:px-5 sm:pb-5">
+                        <Chart series={series} />
+                    </div>
+                </Panel>
             )}
 
-            {error && (
-                <div className="mt-4 rounded-md border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-300">
-                    {error}
+            <Panel className="mt-5">
+                <div className="px-4 pt-4 sm:px-5">
+                    <SectionHeader title="Series" meta={`${series.length} result${series.length === 1 ? '' : 's'}`} />
                 </div>
-            )}
-
-            {series.length > 0 && <Chart series={series} />}
-
-            <div className="mt-6 overflow-hidden rounded-lg border border-slate-800">
-                <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-900 text-xs uppercase text-slate-500">
-                        <tr>
-                            <th className="px-3 py-2">Series</th>
-                            <th className="px-3 py-2">Points</th>
-                            <th className="px-3 py-2">Last</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {series.map((item, index) => {
-                            const last = item.values[item.values.length - 1];
-                            return (
-                                <tr key={index} className="border-t border-slate-800">
-                                    <td className="px-3 py-2 font-mono text-xs text-slate-300">
-                                        {item.metric.__name__} {labelText(item.metric) && `{${labelText(item.metric)}}`}
-                                    </td>
-                                    <td className="px-3 py-2">{item.values.length}</td>
-                                    <td className="px-3 py-2 font-mono">
-                                        {last ? formatNumber(Number(last[1])) : '—'}
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[36rem] text-left text-sm">
+                        <thead>
+                            <tr className="border-b border-line font-mono text-[10px] text-faint">
+                                <th className="px-4 py-2.5 font-normal">series</th>
+                                <th className="px-4 py-2.5 text-right font-normal">points</th>
+                                <th className="px-4 py-2.5 text-right font-normal">last</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {series.map((item, index) => {
+                                const last = item.values[item.values.length - 1];
+                                return (
+                                    <tr
+                                        key={index}
+                                        className="border-b border-line/70 last:border-b-0 hover:bg-raised/60"
+                                    >
+                                        <td className="px-4 py-2.5 font-mono text-xs text-muted">
+                                            <span className="text-ink">{item.metric.__name__}</span>{' '}
+                                            {labelText(item.metric) && `{${labelText(item.metric)}}`}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-muted">
+                                            {item.values.length}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-ink">
+                                            {last ? formatNumber(Number(last[1])) : '—'}
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                            {series.length === 0 && !loading && (
+                                <tr>
+                                    <td colSpan={3} className="px-4 py-8 text-center text-sm text-muted">
+                                        No results. Run a query to inspect metrics in this tenant.
                                     </td>
                                 </tr>
-                            );
-                        })}
-                        {series.length === 0 && !loading && (
-                            <tr>
-                                <td className="px-3 py-3 text-slate-500" colSpan={3}>
-                                    No results.
-                                </td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
-            </div>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </Panel>
         </Layout>
     );
 }
-
-const COLORS = ['#34d399', '#60a5fa', '#f59e0b', '#f472b6', '#a78bfa', '#f87171', '#2dd4bf'];
 
 function Chart({ series }: { series: MatrixSeries[] }) {
     const width = 900;
@@ -168,40 +187,82 @@ function Chart({ series }: { series: MatrixSeries[] }) {
     const y = (value: number) => height - padding - ((value - minValue) / spanValue) * (height - padding * 2);
 
     return (
-        <div className="mt-4 overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/40 p-3">
-            <svg viewBox={`0 0 ${width} ${height}`} className="h-64 w-full">
-                <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="#334155" />
-                <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#334155" />
-                <text x={padding} y={height - 10} fill="#64748b" fontSize="10">
+        <div>
+            <svg viewBox={`0 0 ${width} ${height}`} className="h-64 w-full" role="img" aria-label="Metric chart">
+                <line
+                    x1={padding}
+                    y1={height - padding}
+                    x2={width - padding}
+                    y2={height - padding}
+                    style={{ stroke: 'var(--color-line-strong)' }}
+                />
+                <line
+                    x1={padding}
+                    y1={padding}
+                    x2={padding}
+                    y2={height - padding}
+                    style={{ stroke: 'var(--color-line-strong)' }}
+                />
+                {[0.25, 0.5, 0.75].map((fraction) => (
+                    <line
+                        key={fraction}
+                        x1={padding}
+                        y1={padding + fraction * (height - padding * 2)}
+                        x2={width - padding}
+                        y2={padding + fraction * (height - padding * 2)}
+                        style={{ stroke: 'var(--color-line)', strokeDasharray: '2 5' }}
+                    />
+                ))}
+                <text
+                    x={padding}
+                    y={height - 10}
+                    fontSize="10"
+                    className="font-mono"
+                    style={{ fill: 'var(--color-faint)' }}
+                >
                     {formatTime(minTime * 1000)}
                 </text>
-                <text x={width - padding - 50} y={height - 10} fill="#64748b" fontSize="10">
+                <text
+                    x={width - padding - 50}
+                    y={height - 10}
+                    fontSize="10"
+                    className="font-mono"
+                    style={{ fill: 'var(--color-faint)' }}
+                >
                     {formatTime(maxTime * 1000)}
                 </text>
-                <text x={4} y={padding + 4} fill="#64748b" fontSize="10">
+                <text x={4} y={padding + 4} fontSize="10" className="font-mono" style={{ fill: 'var(--color-faint)' }}>
                     {formatNumber(maxValue)}
                 </text>
-                <text x={4} y={height - padding} fill="#64748b" fontSize="10">
+                <text
+                    x={4}
+                    y={height - padding}
+                    fontSize="10"
+                    className="font-mono"
+                    style={{ fill: 'var(--color-faint)' }}
+                >
                     {formatNumber(minValue)}
                 </text>
                 {series.slice(0, 20).map((item, index) => (
                     <polyline
                         key={index}
                         fill="none"
-                        stroke={COLORS[index % COLORS.length]}
-                        strokeWidth="1.5"
+                        strokeWidth="1.6"
+                        style={{ stroke: CHART_COLORS[index % CHART_COLORS.length] }}
                         points={item.values.map(([time, value]) => `${x(time)},${y(Number(value))}`).join(' ')}
                     />
                 ))}
             </svg>
-            <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-400">
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-muted">
                 {series.slice(0, 20).map((item, index) => (
-                    <span key={index} className="flex items-center gap-1">
+                    <span key={index} className="flex min-w-0 items-center gap-1.5">
                         <span
-                            className="inline-block h-2 w-2 rounded-full"
-                            style={{ background: COLORS[index % COLORS.length] }}
+                            className="inline-block size-2 shrink-0"
+                            style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}
                         />
-                        {item.metric.__name__} {labelText(item.metric)}
+                        <span className="truncate">
+                            {item.metric.__name__} {labelText(item.metric)}
+                        </span>
                     </span>
                 ))}
             </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import Layout from '../../components/Layout';
+import { Button, EmptyState, ErrorBanner, Panel, SectionHeader, Select, cn, inputClass } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useQueryHistory } from '../../lib/history';
 
@@ -129,144 +130,170 @@ export default function Traces() {
 
     return (
         <Layout title="Traces">
-            <div className="flex flex-wrap items-center gap-2">
-                <input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    onKeyDown={(event) => event.key === 'Enter' && search()}
-                    placeholder='{resource.service.name="api" && status = error}'
-                    className="min-w-96 flex-1 rounded-md border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm"
-                />
-                <select
-                    value={minutes}
-                    onChange={(event) => setMinutes(Number(event.target.value))}
-                    className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm"
-                >
-                    <option value={15}>Last 15m</option>
-                    <option value={60}>Last 1h</option>
-                    <option value={360}>Last 6h</option>
-                    <option value={1440}>Last 24h</option>
-                </select>
-                <button
-                    onClick={search}
-                    disabled={loading}
-                    className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
-                >
-                    {loading ? 'Searching…' : 'Search'}
-                </button>
-            </div>
-
-            {history.length > 0 && (
-                <div className="mt-3 flex flex-wrap items-center gap-1 text-xs">
-                    <span className="text-slate-500">History:</span>
-                    {history.slice(0, 8).map((item) => (
+            <Panel className="p-4 sm:p-5">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+                    <label className="min-w-0 flex-1">
+                        <span className="mb-1 block font-mono text-[10px] tracking-[0.04em] text-faint">traceql</span>
+                        <input
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            onKeyDown={(event) => event.key === 'Enter' && search()}
+                            placeholder='{resource.service.name="api" && status = error}'
+                            className={cn(inputClass, 'font-mono')}
+                        />
+                    </label>
+                    <div className="flex flex-wrap items-end gap-3">
+                        <label className="w-32">
+                            <span className="mb-1 block font-mono text-[10px] tracking-[0.04em] text-faint">range</span>
+                            <Select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>
+                                <option value={15}>Last 15m</option>
+                                <option value={60}>Last 1h</option>
+                                <option value={360}>Last 6h</option>
+                                <option value={1440}>Last 24h</option>
+                            </Select>
+                        </label>
+                        <Button variant="primary" onClick={search} disabled={loading}>
+                            {loading ? 'Searching…' : 'Search traces'}
+                        </Button>
+                    </div>
+                </div>
+                {history.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3 font-mono text-[10px]">
+                        <span className="mr-1 text-faint">history</span>
+                        {history.slice(0, 8).map((item) => (
+                            <button
+                                key={item}
+                                type="button"
+                                onClick={() => setQuery(item)}
+                                className="max-w-64 truncate border border-line px-2 py-0.5 text-muted transition-colors hover:border-line-strong hover:text-ink"
+                                title={item}
+                            >
+                                {item}
+                            </button>
+                        ))}
                         <button
-                            key={item}
-                            onClick={() => setQuery(item)}
-                            className="max-w-64 truncate rounded border border-slate-800 px-2 py-0.5 font-mono text-slate-400 hover:bg-slate-800"
-                            title={item}
+                            type="button"
+                            onClick={clear}
+                            className="ml-1 text-faint transition-colors hover:text-ink"
                         >
-                            {item}
+                            clear
                         </button>
-                    ))}
-                    <button onClick={clear} className="text-slate-600 hover:text-slate-400">
-                        clear
-                    </button>
-                </div>
-            )}
-            {error && (
-                <div className="mt-4 rounded-md border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-300">
-                    {error}
-                </div>
-            )}
+                    </div>
+                )}
+            </Panel>
 
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-5">
-                <div className="overflow-hidden rounded-lg border border-slate-800 lg:col-span-2">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-900 text-xs uppercase text-slate-500">
-                            <tr>
-                                <th className="px-3 py-2">Service</th>
-                                <th className="px-3 py-2">Root span</th>
-                                <th className="px-3 py-2">Duration</th>
-                                <th className="px-3 py-2">Spans</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {traces.map((trace) => (
-                                <tr
-                                    key={trace.traceID}
-                                    onClick={() => void openTrace(trace.traceID)}
-                                    className={`cursor-pointer border-t border-slate-800 hover:bg-slate-800/50 ${
-                                        selected === trace.traceID ? 'bg-slate-800/70' : ''
-                                    }`}
-                                >
-                                    <td className="px-3 py-2">{trace.rootServiceName}</td>
-                                    <td className="px-3 py-2">{trace.rootTraceName}</td>
-                                    <td className="px-3 py-2 font-mono">{trace.durationMs}ms</td>
-                                    <td className="px-3 py-2">
-                                        {trace.spanCount}
-                                        {trace.errorCount > 0 && (
-                                            <span className="ml-1 text-red-400">({trace.errorCount} err)</span>
+            <ErrorBanner message={error} />
+
+            <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-5">
+                <Panel className="panel-enter min-w-0 lg:col-span-2">
+                    <div className="px-4 pt-4">
+                        <SectionHeader title="Traces" meta={`${traces.length} found`} />
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[30rem] text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-line font-mono text-[10px] text-faint">
+                                    <th className="px-4 py-2.5 font-normal">service</th>
+                                    <th className="px-4 py-2.5 font-normal">root span</th>
+                                    <th className="px-4 py-2.5 text-right font-normal">duration</th>
+                                    <th className="px-4 py-2.5 text-right font-normal">spans</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {traces.map((trace) => (
+                                    <tr
+                                        key={trace.traceID}
+                                        onClick={() => void openTrace(trace.traceID)}
+                                        className={cn(
+                                            'cursor-pointer border-b border-line/70 last:border-b-0 hover:bg-raised/70',
+                                            selected === trace.traceID && 'bg-raised',
                                         )}
-                                    </td>
-                                </tr>
-                            ))}
-                            {traces.length === 0 && !loading && (
-                                <tr>
-                                    <td className="px-3 py-3 text-slate-500" colSpan={4}>
-                                        No traces.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                                    >
+                                        <td
+                                            className={cn(
+                                                'border-l-2 px-4 py-2.5 text-xs',
+                                                selected === trace.traceID
+                                                    ? 'border-l-accent text-ink'
+                                                    : 'border-l-transparent text-muted',
+                                            )}
+                                        >
+                                            {trace.rootServiceName}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-xs text-ink">{trace.rootTraceName}</td>
+                                        <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-muted">
+                                            {trace.durationMs}ms
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-muted">
+                                            {trace.spanCount}
+                                            {trace.errorCount > 0 && (
+                                                <span className="ml-1 text-danger">({trace.errorCount} err)</span>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                                {traces.length === 0 && !loading && (
+                                    <tr>
+                                        <td colSpan={4} className="px-4 py-8 text-center text-sm text-muted">
+                                            No traces. Search by service or trace attributes.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </Panel>
 
-                <div className="lg:col-span-3">
-                    {spans.length > 0 ? (
-                        <div className="space-y-1">
-                            {spans.map((span) => {
-                                const offset = ((span.startNs - traceStart) / traceDuration) * 100;
-                                const width = Math.max(1, (span.durationNs / traceDuration) * 100);
-                                const attributes = attrMap(span.attributes);
-                                return (
-                                    <div key={span.spanId} className="rounded border border-slate-800 px-2 py-1.5">
-                                        <div className="flex items-center justify-between text-xs">
-                                            <span className="font-medium text-slate-200">
-                                                {span.service} · {span.name}
-                                            </span>
-                                            <span className="font-mono text-slate-400">
-                                                {(span.durationNs / 1_000_000).toFixed(2)}ms
-                                            </span>
-                                        </div>
-                                        <div className="mt-1 h-2 w-full rounded bg-slate-800">
-                                            <div
-                                                className={`h-2 rounded ${
-                                                    span.status?.code === 2 ? 'bg-red-500' : 'bg-emerald-500'
-                                                }`}
-                                                style={{ marginLeft: `${offset}%`, width: `${width}%` }}
-                                            />
-                                        </div>
-                                        {Object.keys(attributes).length > 0 && (
-                                            <div className="mt-1 flex flex-wrap gap-1 text-[10px] text-slate-500">
-                                                {Object.entries(attributes).map(([key, value]) => (
-                                                    <span
-                                                        key={key}
-                                                        className="rounded bg-slate-800 px-1 py-0.5 font-mono"
-                                                    >
-                                                        {key}={value}
-                                                    </span>
-                                                ))}
+                <Panel className="panel-enter min-w-0 lg:col-span-3">
+                    <div className="px-4 pt-4">
+                        <SectionHeader
+                            title="Waterfall"
+                            meta={selected ? selected.slice(0, 16) : `${spans.length} spans`}
+                        />
+                    </div>
+                    <div className="p-4 pt-0">
+                        {spans.length > 0 ? (
+                            <div className="space-y-1.5">
+                                {spans.map((span) => {
+                                    const offset = ((span.startNs - traceStart) / traceDuration) * 100;
+                                    const width = Math.max(1, (span.durationNs / traceDuration) * 100);
+                                    const attributes = attrMap(span.attributes);
+                                    return (
+                                        <div key={span.spanId} className="border border-line px-3 py-2">
+                                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                                <span className="min-w-0 text-ink">
+                                                    <span className="text-muted">{span.service}</span> · {span.name}
+                                                </span>
+                                                <span className="font-mono text-[11px] tabular-nums text-muted">
+                                                    {(span.durationNs / 1_000_000).toFixed(2)}ms
+                                                </span>
                                             </div>
-                                        )}
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <p className="text-sm text-slate-500">Select a trace to see its waterfall.</p>
-                    )}
-                </div>
+                                            <div className="mt-2 h-1.5 w-full bg-sunken">
+                                                <div
+                                                    className={cn(
+                                                        'h-1.5',
+                                                        span.status?.code === 2 ? 'bg-danger' : 'bg-accent',
+                                                    )}
+                                                    style={{ marginLeft: `${offset}%`, width: `${width}%` }}
+                                                />
+                                            </div>
+                                            {Object.keys(attributes).length > 0 && (
+                                                <div className="mt-2 flex flex-wrap gap-1 font-mono text-[10px] text-faint">
+                                                    {Object.entries(attributes).map(([key, value]) => (
+                                                        <span key={key} className="border border-line px-1.5 py-0.5">
+                                                            {key}={value}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <EmptyState title="Select a trace to see its waterfall." />
+                        )}
+                    </div>
+                </Panel>
             </div>
         </Layout>
     );
