@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 
 import Layout from '../../components/Layout';
+import { Badge, Button, EmptyState, ErrorBanner, Field, Input, Panel } from '../../components/ui';
 import { AUTO_DASHBOARD_UID, api, type DashboardModel } from '../../lib/api';
 
 export default function DashboardsIndex() {
@@ -65,63 +66,77 @@ export default function DashboardsIndex() {
 
     return (
         <Layout title="Dashboards">
-            {error && (
-                <div className="mb-4 rounded-md border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-300">
-                    {error}
-                </div>
-            )}
-            <div className="flex flex-wrap gap-2">
-                <input
-                    placeholder="New dashboard title"
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    onKeyDown={(event) => event.key === 'Enter' && void create()}
-                    className="w-80 rounded-md border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm"
-                />
-                <button
-                    onClick={() => void create()}
-                    className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-500"
-                >
-                    Create
-                </button>
-                <button
-                    onClick={() => void autoGenerate()}
-                    className="rounded-md border border-emerald-700 px-4 py-1.5 text-sm font-medium text-emerald-300 hover:bg-emerald-950"
-                >
-                    Auto-generate all stats
-                </button>
-            </div>
+            <ErrorBanner message={error} />
 
-            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {dashboards.map((dashboard) => (
-                    <div key={dashboard.uid} className="rounded-lg border border-slate-800 p-4">
-                        <div className="flex items-start justify-between">
-                            <Link
-                                href={`/dashboards/${dashboard.uid}`}
-                                className="font-medium text-white hover:underline"
-                            >
-                                {dashboard.title}
-                            </Link>
-                            <button
-                                onClick={() => void remove(dashboard.uid)}
-                                className="text-xs text-red-400 hover:text-red-300"
-                            >
-                                Delete
-                            </button>
-                        </div>
-                        <div className="mt-1 font-mono text-xs text-slate-500">{dashboard.uid}</div>
-                        <div className="mt-2 text-xs text-slate-400">
-                            {Array.isArray(dashboard.panels) ? dashboard.panels.length : 0} panel(s)
-                            {dashboard.uid === AUTO_DASHBOARD_UID && (
-                                <span className="ml-2 rounded bg-emerald-950 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                                    auto
-                                </span>
-                            )}
-                        </div>
+            <Panel className="p-4 sm:p-5">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+                    <Field label="new dashboard" className="min-w-0 flex-1">
+                        <Input
+                            placeholder="Service overview"
+                            value={title}
+                            onChange={(event) => setTitle(event.target.value)}
+                            onKeyDown={(event) => event.key === 'Enter' && void create()}
+                        />
+                    </Field>
+                    <div className="flex flex-wrap gap-2">
+                        <Button onClick={() => void create()}>Create</Button>
+                        <Button variant="primary" onClick={() => void autoGenerate()}>
+                            Auto-generate all stats
+                        </Button>
                     </div>
-                ))}
-                {dashboards.length === 0 && <p className="text-sm text-slate-500">No dashboards yet.</p>}
-            </div>
+                </div>
+            </Panel>
+
+            <Panel className="mt-5">
+                <div className="flex items-baseline justify-between border-b border-line px-4 py-3 sm:px-5">
+                    <h2 className="font-serif text-2xl leading-none text-ink">Saved dashboards</h2>
+                    <span className="font-mono text-[10px] text-faint">{dashboards.length} total</span>
+                </div>
+                <div className="divide-y divide-line">
+                    {dashboards.map((dashboard, index) => (
+                        <div
+                            key={dashboard.uid}
+                            className="group flex flex-wrap items-start gap-4 px-4 py-4 transition-colors hover:bg-raised/60 sm:px-5"
+                        >
+                            <span className="mt-1 font-mono text-[10px] text-faint">
+                                {String(index + 1).padStart(2, '0')}
+                            </span>
+                            <Link href={`/dashboards/${dashboard.uid}`} className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-baseline gap-2">
+                                    <span className="font-serif text-2xl leading-none tracking-tight text-ink transition-colors group-hover:text-accent">
+                                        {dashboard.title}
+                                    </span>
+                                    {dashboard.uid === AUTO_DASHBOARD_UID && <Badge tone="accent">auto</Badge>}
+                                    {dashboard.tags?.map((tag) => (
+                                        <Badge key={tag}>{tag}</Badge>
+                                    ))}
+                                </div>
+                                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-faint">
+                                    <span>{dashboard.uid}</span>
+                                    <span>{dashboard.folder ?? 'General'}</span>
+                                    <span>
+                                        {Array.isArray(dashboard.panels) ? dashboard.panels.length : 0} panel
+                                        {(Array.isArray(dashboard.panels) ? dashboard.panels.length : 0) === 1
+                                            ? ''
+                                            : 's'}
+                                    </span>
+                                    <span>v{dashboard.version}</span>
+                                </div>
+                            </Link>
+                            <Button size="sm" variant="danger" onClick={() => void remove(dashboard.uid)}>
+                                Delete
+                            </Button>
+                        </div>
+                    ))}
+                    {dashboards.length === 0 && (
+                        <div className="p-4 sm:p-5">
+                            <EmptyState title="No dashboards yet.">
+                                Create one above or let Rusttel generate a dashboard from every metric.
+                            </EmptyState>
+                        </div>
+                    )}
+                </div>
+            </Panel>
         </Layout>
     );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import Layout from '../components/Layout';
+import { Badge, Button, EmptyState, ErrorBanner, Field, Input, Panel, SectionHeader, Select } from '../components/ui';
 import { api, type ActiveAlert, type AlertRule, type Silence } from '../lib/api';
 
 interface RuleForm {
@@ -26,6 +27,12 @@ const EMPTY_FORM: RuleForm = {
     severity: 'warning',
     summary: '',
 };
+
+function alertTone(state: string): 'danger' | 'warn' | 'neutral' {
+    if (state === 'active') return 'danger';
+    if (state === 'pending') return 'warn';
+    return 'neutral';
+}
 
 export default function Alerts() {
     const [rules, setRules] = useState<AlertRule[]>([]);
@@ -125,261 +132,282 @@ export default function Alerts() {
 
     return (
         <Layout title="Alerts">
-            {error && (
-                <div className="mb-4 rounded-md border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-300">
-                    {error}
-                </div>
-            )}
+            <ErrorBanner message={error} />
 
             <section>
-                <div className="mb-2 flex items-center justify-between">
-                    <h2 className="text-sm font-medium text-slate-400">Active alerts</h2>
-                    <button
-                        onClick={evaluate}
-                        className="rounded-md border border-slate-700 px-3 py-1 text-xs hover:bg-slate-800"
-                    >
-                        Evaluate now
-                    </button>
-                </div>
-                <div className="overflow-hidden rounded-lg border border-slate-800">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-900 text-xs uppercase text-slate-500">
-                            <tr>
-                                <th className="px-3 py-2">Alert</th>
-                                <th className="px-3 py-2">Labels</th>
-                                <th className="px-3 py-2">State</th>
-                                <th className="px-3 py-2">Since</th>
-                                <th className="px-3 py-2">Value</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {active.map((alert, index) => (
-                                <tr key={index} className="border-t border-slate-800">
-                                    <td className="px-3 py-2">{alert.labels.alertname}</td>
-                                    <td className="px-3 py-2 font-mono text-xs text-slate-400">
-                                        {Object.entries(alert.labels)
-                                            .filter(([key]) => key !== 'alertname')
-                                            .map(([key, value]) => `${key}=${value}`)
-                                            .join(' ')}
-                                    </td>
-                                    <td className="px-3 py-2">
-                                        <span
-                                            className={
-                                                alert.status.state === 'active'
-                                                    ? 'text-red-400'
-                                                    : alert.status.state === 'pending'
-                                                      ? 'text-amber-400'
-                                                      : 'text-slate-400'
-                                            }
-                                        >
-                                            {alert.status.state}
-                                        </span>
-                                    </td>
-                                    <td className="px-3 py-2 text-xs text-slate-400">{alert.startsAt}</td>
-                                    <td className="px-3 py-2 font-mono">{alert.value}</td>
+                <SectionHeader
+                    title="Active alerts"
+                    meta={`${active.length} firing`}
+                    actions={
+                        <Button size="sm" onClick={() => void evaluate()}>
+                            Evaluate now
+                        </Button>
+                    }
+                />
+                <Panel>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[42rem] text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-line font-mono text-[10px] text-faint">
+                                    <th className="px-4 py-2.5 font-normal">alert</th>
+                                    <th className="px-4 py-2.5 font-normal">labels</th>
+                                    <th className="px-4 py-2.5 font-normal">state</th>
+                                    <th className="px-4 py-2.5 font-normal">since</th>
+                                    <th className="px-4 py-2.5 text-right font-normal">value</th>
                                 </tr>
-                            ))}
-                            {active.length === 0 && (
-                                <tr>
-                                    <td className="px-3 py-3 text-slate-500" colSpan={5}>
-                                        No active alerts.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                {active.map((alert, index) => (
+                                    <tr
+                                        key={index}
+                                        className="border-b border-line/70 last:border-b-0 hover:bg-raised/60"
+                                    >
+                                        <td className="px-4 py-2.5 text-xs text-ink">{alert.labels.alertname}</td>
+                                        <td className="px-4 py-2.5 font-mono text-[11px] text-muted">
+                                            {Object.entries(alert.labels)
+                                                .filter(([key]) => key !== 'alertname')
+                                                .map(([key, value]) => `${key}=${value}`)
+                                                .join(' ')}
+                                        </td>
+                                        <td className="px-4 py-2.5">
+                                            <Badge tone={alertTone(alert.status.state)}>{alert.status.state}</Badge>
+                                        </td>
+                                        <td className="px-4 py-2.5 font-mono text-[11px] text-faint">
+                                            {alert.startsAt}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-ink">
+                                            {alert.value}
+                                        </td>
+                                    </tr>
+                                ))}
+                                {active.length === 0 && (
+                                    <tr>
+                                        <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted">
+                                            No active alerts. Rules are evaluated on a schedule.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </Panel>
             </section>
 
             <section className="mt-8">
-                <h2 className="mb-2 text-sm font-medium text-slate-400">Rules</h2>
-                <div className="overflow-hidden rounded-lg border border-slate-800">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-900 text-xs uppercase text-slate-500">
-                            <tr>
-                                <th className="px-3 py-2">Name</th>
-                                <th className="px-3 py-2">Kind</th>
-                                <th className="px-3 py-2">Query</th>
-                                <th className="px-3 py-2">For</th>
-                                <th className="px-3 py-2">Keep firing</th>
-                                <th className="px-3 py-2" />
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rules.map((rule) => (
-                                <tr key={rule.id} className="border-t border-slate-800">
-                                    <td className="px-3 py-2">{rule.name}</td>
-                                    <td className="px-3 py-2 text-slate-400">{rule.kind}</td>
-                                    <td className="px-3 py-2 font-mono text-xs">{rule.query}</td>
-                                    <td className="px-3 py-2">{rule.for_seconds}s</td>
-                                    <td className="px-3 py-2">{rule.keep_firing_for_seconds}s</td>
-                                    <td className="px-3 py-2 text-right">
-                                        <button
-                                            onClick={() => void deleteRule(rule.id)}
-                                            className="text-xs text-red-400 hover:text-red-300"
-                                        >
-                                            Delete
-                                        </button>
-                                    </td>
+                <SectionHeader title="Rules" meta={`${rules.length} configured`} />
+                <Panel>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[44rem] text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-line font-mono text-[10px] text-faint">
+                                    <th className="px-4 py-2.5 font-normal">name</th>
+                                    <th className="px-4 py-2.5 font-normal">kind</th>
+                                    <th className="px-4 py-2.5 font-normal">query</th>
+                                    <th className="px-4 py-2.5 text-right font-normal">for</th>
+                                    <th className="px-4 py-2.5 text-right font-normal">keep firing</th>
+                                    <th className="px-4 py-2.5" />
                                 </tr>
-                            ))}
-                            {rules.length === 0 && (
-                                <tr>
-                                    <td className="px-3 py-3 text-slate-500" colSpan={6}>
-                                        No rules yet.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-slate-800 p-4 md:grid-cols-4">
-                    <input
-                        placeholder="Name"
-                        value={form.name}
-                        onChange={(event) => setForm({ ...form, name: event.target.value })}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    />
-                    <input
-                        placeholder="PromQL query"
-                        value={form.query}
-                        onChange={(event) => setForm({ ...form, query: event.target.value })}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-sm md:col-span-2"
-                    />
-                    <select
-                        value={form.kind}
-                        onChange={(event) => setForm({ ...form, kind: event.target.value })}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    >
-                        <option value="alert">alert</option>
-                        <option value="record">record</option>
-                    </select>
-                    {form.kind === 'record' && (
-                        <input
-                            placeholder="Recorded metric name"
-                            value={form.record}
-                            onChange={(event) => setForm({ ...form, record: event.target.value })}
-                            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-sm"
-                        />
-                    )}
-                    <label className="text-xs text-slate-400">
-                        for (s)
-                        <input
-                            type="number"
-                            value={form.for_seconds}
-                            onChange={(event) => setForm({ ...form, for_seconds: Number(event.target.value) })}
-                            className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-100"
-                        />
-                    </label>
-                    <label className="text-xs text-slate-400">
-                        keep firing for (s)
-                        <input
-                            type="number"
-                            value={form.keep_firing_for_seconds}
-                            onChange={(event) =>
-                                setForm({ ...form, keep_firing_for_seconds: Number(event.target.value) })
-                            }
-                            className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-100"
-                        />
-                    </label>
-                    <input
-                        placeholder="Severity label"
-                        value={form.severity}
-                        onChange={(event) => setForm({ ...form, severity: event.target.value })}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    />
-                    <input
-                        placeholder="Summary annotation"
-                        value={form.summary}
-                        onChange={(event) => setForm({ ...form, summary: event.target.value })}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    />
-                    <button
-                        onClick={() => void createRule()}
-                        className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500"
-                    >
-                        Create rule
-                    </button>
-                </div>
+                            </thead>
+                            <tbody>
+                                {rules.map((rule) => (
+                                    <tr
+                                        key={rule.id}
+                                        className="border-b border-line/70 last:border-b-0 hover:bg-raised/60"
+                                    >
+                                        <td className="px-4 py-2.5 text-xs text-ink">{rule.name}</td>
+                                        <td className="px-4 py-2.5">
+                                            <Badge tone={rule.kind === 'record' ? 'info' : 'neutral'}>
+                                                {rule.kind}
+                                            </Badge>
+                                        </td>
+                                        <td className="max-w-md truncate px-4 py-2.5 font-mono text-[11px] text-muted">
+                                            {rule.query}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-muted">
+                                            {rule.for_seconds}s
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-muted">
+                                            {rule.keep_firing_for_seconds}s
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right">
+                                            <Button size="sm" variant="danger" onClick={() => void deleteRule(rule.id)}>
+                                                Delete
+                                            </Button>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {rules.length === 0 && (
+                                    <tr>
+                                        <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted">
+                                            No rules yet. Create an alert or recording rule below.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-3 border-t border-line p-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <Field label="name">
+                            <Input
+                                placeholder="high-error-rate"
+                                value={form.name}
+                                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                            />
+                        </Field>
+                        <Field label="query" className="lg:col-span-2">
+                            <Input
+                                placeholder="sum(rate(http_requests_total[5m])) > 10"
+                                value={form.query}
+                                onChange={(event) => setForm({ ...form, query: event.target.value })}
+                                className="font-mono"
+                            />
+                        </Field>
+                        <Field label="kind">
+                            <Select
+                                value={form.kind}
+                                onChange={(event) => setForm({ ...form, kind: event.target.value })}
+                            >
+                                <option value="alert">alert</option>
+                                <option value="record">record</option>
+                            </Select>
+                        </Field>
+                        {form.kind === 'record' && (
+                            <Field label="recorded metric name">
+                                <Input
+                                    placeholder="job:requests:rate5m"
+                                    value={form.record}
+                                    onChange={(event) => setForm({ ...form, record: event.target.value })}
+                                    className="font-mono"
+                                />
+                            </Field>
+                        )}
+                        <Field label="for (seconds)">
+                            <Input
+                                type="number"
+                                value={form.for_seconds}
+                                onChange={(event) => setForm({ ...form, for_seconds: Number(event.target.value) })}
+                            />
+                        </Field>
+                        <Field label="keep firing for (seconds)">
+                            <Input
+                                type="number"
+                                value={form.keep_firing_for_seconds}
+                                onChange={(event) =>
+                                    setForm({ ...form, keep_firing_for_seconds: Number(event.target.value) })
+                                }
+                            />
+                        </Field>
+                        <Field label="severity label">
+                            <Input
+                                placeholder="warning"
+                                value={form.severity}
+                                onChange={(event) => setForm({ ...form, severity: event.target.value })}
+                            />
+                        </Field>
+                        <Field label="summary annotation">
+                            <Input
+                                placeholder="Error rate is elevated"
+                                value={form.summary}
+                                onChange={(event) => setForm({ ...form, summary: event.target.value })}
+                            />
+                        </Field>
+                        <div className="flex items-end lg:col-span-4">
+                            <Button variant="primary" onClick={() => void createRule()}>
+                                Create rule
+                            </Button>
+                        </div>
+                    </div>
+                </Panel>
             </section>
 
             <section className="mt-8">
-                <h2 className="mb-2 text-sm font-medium text-slate-400">Silences</h2>
-                <div className="overflow-hidden rounded-lg border border-slate-800">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-900 text-xs uppercase text-slate-500">
-                            <tr>
-                                <th className="px-3 py-2">Matchers</th>
-                                <th className="px-3 py-2">Starts</th>
-                                <th className="px-3 py-2">Ends</th>
-                                <th className="px-3 py-2">Comment</th>
-                                <th className="px-3 py-2" />
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {silences.map((silence) => (
-                                <tr key={silence.id} className="border-t border-slate-800">
-                                    <td className="px-3 py-2 font-mono text-xs">
-                                        {silence.matchers
-                                            .map((matcher) => `${matcher.name}=${matcher.value}`)
-                                            .join(', ')}
-                                    </td>
-                                    <td className="px-3 py-2 text-xs">
-                                        {new Date(silence.starts_at).toLocaleString()}
-                                    </td>
-                                    <td className="px-3 py-2 text-xs">{new Date(silence.ends_at).toLocaleString()}</td>
-                                    <td className="px-3 py-2 text-slate-400">{silence.comment}</td>
-                                    <td className="px-3 py-2 text-right">
-                                        <button
-                                            onClick={() => void deleteSilence(silence.id)}
-                                            className="text-xs text-red-400 hover:text-red-300"
-                                        >
-                                            Delete
-                                        </button>
-                                    </td>
+                <SectionHeader title="Silences" meta={`${silences.length} active`} />
+                <Panel>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[40rem] text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-line font-mono text-[10px] text-faint">
+                                    <th className="px-4 py-2.5 font-normal">matchers</th>
+                                    <th className="px-4 py-2.5 font-normal">starts</th>
+                                    <th className="px-4 py-2.5 font-normal">ends</th>
+                                    <th className="px-4 py-2.5 font-normal">comment</th>
+                                    <th className="px-4 py-2.5" />
                                 </tr>
-                            ))}
-                            {silences.length === 0 && (
-                                <tr>
-                                    <td className="px-3 py-3 text-slate-500" colSpan={5}>
-                                        No silences.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-                <div className="mt-3 flex flex-wrap items-end gap-2">
-                    <input
-                        placeholder="Label"
-                        value={silenceName}
-                        onChange={(event) => setSilenceName(event.target.value)}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    />
-                    <input
-                        placeholder="Value"
-                        value={silenceValue}
-                        onChange={(event) => setSilenceValue(event.target.value)}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    />
-                    <select
-                        value={silenceMinutes}
-                        onChange={(event) => setSilenceMinutes(Number(event.target.value))}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    >
-                        <option value={15}>15m</option>
-                        <option value={60}>1h</option>
-                        <option value={240}>4h</option>
-                        <option value={1440}>1d</option>
-                    </select>
-                    <button
-                        onClick={() => void createSilence()}
-                        className="rounded-md border border-slate-700 px-3 py-1 text-sm hover:bg-slate-800"
-                    >
-                        Silence
-                    </button>
-                </div>
+                            </thead>
+                            <tbody>
+                                {silences.map((silence) => (
+                                    <tr
+                                        key={silence.id}
+                                        className="border-b border-line/70 last:border-b-0 hover:bg-raised/60"
+                                    >
+                                        <td className="px-4 py-2.5 font-mono text-[11px] text-ink">
+                                            {silence.matchers
+                                                .map((matcher) => `${matcher.name}=${matcher.value}`)
+                                                .join(', ')}
+                                        </td>
+                                        <td className="px-4 py-2.5 font-mono text-[11px] text-muted">
+                                            {new Date(silence.starts_at).toLocaleString()}
+                                        </td>
+                                        <td className="px-4 py-2.5 font-mono text-[11px] text-muted">
+                                            {new Date(silence.ends_at).toLocaleString()}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-xs text-muted">{silence.comment}</td>
+                                        <td className="px-4 py-2.5 text-right">
+                                            <Button
+                                                size="sm"
+                                                variant="danger"
+                                                onClick={() => void deleteSilence(silence.id)}
+                                            >
+                                                Delete
+                                            </Button>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {silences.length === 0 && (
+                                    <tr>
+                                        <td colSpan={5} className="px-4 py-8">
+                                            <EmptyState title="No silences.">
+                                                Silence matching alerts temporarily without deleting the rule.
+                                            </EmptyState>
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-3 border-t border-line p-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <Field label="label">
+                            <Input
+                                placeholder="alertname"
+                                value={silenceName}
+                                onChange={(event) => setSilenceName(event.target.value)}
+                                className="font-mono"
+                            />
+                        </Field>
+                        <Field label="value">
+                            <Input
+                                placeholder="HighErrorRate"
+                                value={silenceValue}
+                                onChange={(event) => setSilenceValue(event.target.value)}
+                                className="font-mono"
+                            />
+                        </Field>
+                        <Field label="duration">
+                            <Select
+                                value={silenceMinutes}
+                                onChange={(event) => setSilenceMinutes(Number(event.target.value))}
+                            >
+                                <option value={15}>15m</option>
+                                <option value={60}>1h</option>
+                                <option value={240}>4h</option>
+                                <option value={1440}>1d</option>
+                            </Select>
+                        </Field>
+                        <div className="flex items-end">
+                            <Button onClick={() => void createSilence()}>Create silence</Button>
+                        </div>
+                    </div>
+                </Panel>
             </section>
         </Layout>
     );

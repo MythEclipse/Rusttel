@@ -30,6 +30,13 @@ Versions are assigned when releases are tagged; entries below are grouped under
 
 ### Changed
 
+- Full frontend restyle around a semantic token system (`ground/panel/line/ink/accent`
+  plus chart colours), Instrument Serif display type, Instrument Sans UI and monospace data.
+  The shell is now a masthead with numbered horizontal navigation, mobile drawer, tenant
+  switcher, theme toggle (dark default, light paper theme) and no sidebar. Every page
+  (overview, metrics, logs, traces, alerts, dashboards, settings, login, error, welcome)
+  was rebuilt with shared `ui.tsx` primitives, hairline panels, token-driven SVG charts and
+  reduced-motion-safe motion.
 - Dashboard panels auto-refresh (30s default, configurable: off/15s/30s/1m) and panel
   queries run in parallel instead of sequentially.
 - S3/tiered integration tests skip when S3 credentials are not configured, and

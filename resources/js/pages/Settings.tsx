@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import Layout from '../components/Layout';
+import { Badge, Button, EmptyState, ErrorBanner, Field, Input, Panel, SectionHeader } from '../components/ui';
 import { api, currentTenant, setTenant, type Project } from '../lib/api';
 
 interface ApiToken {
@@ -84,149 +85,164 @@ export default function Settings() {
 
     return (
         <Layout title="Settings">
-            {error && (
-                <div className="mb-4 rounded-md border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-300">
-                    {error}
-                </div>
-            )}
+            <ErrorBanner message={error} />
 
             <section>
-                <h2 className="mb-2 text-sm font-medium text-slate-400">Projects (tenants)</h2>
-                <div className="overflow-hidden rounded-lg border border-slate-800">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-900 text-xs uppercase text-slate-500">
-                            <tr>
-                                <th className="px-3 py-2">Name</th>
-                                <th className="px-3 py-2">Slug</th>
-                                <th className="px-3 py-2">Description</th>
-                                <th className="px-3 py-2" />
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {projects.map((project) => (
-                                <tr key={project.id} className="border-t border-slate-800">
-                                    <td className="px-3 py-2">{project.name}</td>
-                                    <td className="px-3 py-2 font-mono text-xs">
-                                        {project.slug}
-                                        {project.slug === tenant && (
-                                            <span className="ml-2 rounded bg-emerald-900 px-1 text-emerald-300">
-                                                current
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td className="px-3 py-2 text-slate-400">{project.description ?? '—'}</td>
-                                    <td className="px-3 py-2 text-right">
-                                        <button
-                                            onClick={() => setTenant(project.slug)}
-                                            className="mr-2 text-xs text-emerald-400 hover:text-emerald-300"
-                                        >
-                                            Switch
-                                        </button>
-                                        <button
-                                            onClick={() => void deleteProject(project.id)}
-                                            className="text-xs text-red-400 hover:text-red-300"
-                                        >
-                                            Delete
-                                        </button>
-                                    </td>
+                <SectionHeader title="Projects" meta="tenants and isolation boundaries" />
+                <Panel>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[40rem] text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-line font-mono text-[10px] text-faint">
+                                    <th className="px-4 py-2.5 font-normal">name</th>
+                                    <th className="px-4 py-2.5 font-normal">slug</th>
+                                    <th className="px-4 py-2.5 font-normal">description</th>
+                                    <th className="px-4 py-2.5" />
                                 </tr>
-                            ))}
-                            {projects.length === 0 && (
-                                <tr>
-                                    <td className="px-3 py-3 text-slate-500" colSpan={4}>
-                                        No projects yet.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                    <input
-                        placeholder="Name"
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    />
-                    <input
-                        placeholder="Slug (optional)"
-                        value={slug}
-                        onChange={(event) => setSlug(event.target.value)}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-sm"
-                    />
-                    <input
-                        placeholder="Description"
-                        value={description}
-                        onChange={(event) => setDescription(event.target.value)}
-                        className="min-w-60 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    />
-                    <button
-                        onClick={() => void createProject()}
-                        className="rounded-md bg-emerald-600 px-3 py-1 text-sm font-medium text-white hover:bg-emerald-500"
-                    >
-                        Create project
-                    </button>
-                </div>
+                            </thead>
+                            <tbody>
+                                {projects.map((project) => (
+                                    <tr
+                                        key={project.id}
+                                        className="border-b border-line/70 last:border-b-0 hover:bg-raised/60"
+                                    >
+                                        <td className="px-4 py-2.5 text-xs text-ink">{project.name}</td>
+                                        <td className="px-4 py-2.5 font-mono text-xs text-muted">
+                                            {project.slug}
+                                            {project.slug === tenant && (
+                                                <Badge tone="accent" className="ml-2">
+                                                    current
+                                                </Badge>
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-xs text-muted">{project.description ?? '—'}</td>
+                                        <td className="px-4 py-2.5 text-right">
+                                            <div className="flex justify-end gap-1">
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    onClick={() => setTenant(project.slug)}
+                                                >
+                                                    Switch
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="danger"
+                                                    onClick={() => void deleteProject(project.id)}
+                                                >
+                                                    Delete
+                                                </Button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {projects.length === 0 && (
+                                    <tr>
+                                        <td colSpan={4} className="px-4 py-8 text-center text-sm text-muted">
+                                            No projects yet. Create the first tenant below.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-3 border-t border-line p-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <Field label="name">
+                            <Input
+                                placeholder="Production"
+                                value={name}
+                                onChange={(event) => setName(event.target.value)}
+                            />
+                        </Field>
+                        <Field label="slug (optional)">
+                            <Input
+                                placeholder="production"
+                                value={slug}
+                                onChange={(event) => setSlug(event.target.value)}
+                                className="font-mono"
+                            />
+                        </Field>
+                        <Field label="description" className="sm:col-span-2">
+                            <Input
+                                placeholder="Telemetry from production services"
+                                value={description}
+                                onChange={(event) => setDescription(event.target.value)}
+                            />
+                        </Field>
+                        <div className="flex items-end lg:col-span-4">
+                            <Button variant="primary" onClick={() => void createProject()}>
+                                Create project
+                            </Button>
+                        </div>
+                    </div>
+                </Panel>
             </section>
 
             <section className="mt-8">
-                <h2 className="mb-2 text-sm font-medium text-slate-400">
-                    API tokens for <span className="font-mono text-slate-300">{tenant}</span>
-                </h2>
-                <div className="overflow-hidden rounded-lg border border-slate-800">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-900 text-xs uppercase text-slate-500">
-                            <tr>
-                                <th className="px-3 py-2">Name</th>
-                                <th className="px-3 py-2">Prefix</th>
-                                <th className="px-3 py-2">Last used</th>
-                                <th className="px-3 py-2" />
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {tokens.map((token) => (
-                                <tr key={token.id} className="border-t border-slate-800">
-                                    <td className="px-3 py-2">{token.name}</td>
-                                    <td className="px-3 py-2 font-mono text-xs">{token.token_prefix}…</td>
-                                    <td className="px-3 py-2 text-slate-400">{token.last_used_at ?? 'never'}</td>
-                                    <td className="px-3 py-2 text-right">
-                                        <button
-                                            onClick={() => void deleteToken(token.id)}
-                                            className="text-xs text-red-400 hover:text-red-300"
-                                        >
-                                            Revoke
-                                        </button>
-                                    </td>
+                <SectionHeader title="API tokens" meta={`tenant ${tenant}`} />
+                <Panel>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[36rem] text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-line font-mono text-[10px] text-faint">
+                                    <th className="px-4 py-2.5 font-normal">name</th>
+                                    <th className="px-4 py-2.5 font-normal">prefix</th>
+                                    <th className="px-4 py-2.5 font-normal">last used</th>
+                                    <th className="px-4 py-2.5" />
                                 </tr>
-                            ))}
-                            {tokens.length === 0 && (
-                                <tr>
-                                    <td className="px-3 py-3 text-slate-500" colSpan={4}>
-                                        No tokens.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <input
-                        placeholder="Token name"
-                        value={tokenName}
-                        onChange={(event) => setTokenName(event.target.value)}
-                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    />
-                    <button
-                        onClick={() => void createToken()}
-                        className="rounded-md bg-emerald-600 px-3 py-1 text-sm font-medium text-white hover:bg-emerald-500"
-                    >
-                        Issue token
-                    </button>
-                </div>
+                            </thead>
+                            <tbody>
+                                {tokens.map((token) => (
+                                    <tr
+                                        key={token.id}
+                                        className="border-b border-line/70 last:border-b-0 hover:bg-raised/60"
+                                    >
+                                        <td className="px-4 py-2.5 text-xs text-ink">{token.name}</td>
+                                        <td className="px-4 py-2.5 font-mono text-xs text-muted">
+                                            {token.token_prefix}…
+                                        </td>
+                                        <td className="px-4 py-2.5 font-mono text-[11px] text-faint">
+                                            {token.last_used_at ?? 'never'}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right">
+                                            <Button
+                                                size="sm"
+                                                variant="danger"
+                                                onClick={() => void deleteToken(token.id)}
+                                            >
+                                                Revoke
+                                            </Button>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {tokens.length === 0 && (
+                                    <tr>
+                                        <td colSpan={4} className="px-4 py-8">
+                                            <EmptyState title="No tokens.">
+                                                Issue a token for scripts that write to this tenant.
+                                            </EmptyState>
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="flex flex-col gap-3 border-t border-line p-4 sm:flex-row sm:items-end">
+                        <Field label="token name" className="w-full sm:max-w-xs">
+                            <Input
+                                placeholder="default"
+                                value={tokenName}
+                                onChange={(event) => setTokenName(event.target.value)}
+                                className="font-mono"
+                            />
+                        </Field>
+                        <Button onClick={() => void createToken()}>Issue token</Button>
+                    </div>
+                </Panel>
                 {newToken && (
-                    <div className="mt-3 rounded-md border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm">
-                        <p className="text-amber-300">Copy this token now — it is shown only once:</p>
-                        <code className="mt-1 block break-all font-mono text-amber-100">{newToken}</code>
+                    <div className="mt-3 border border-warn/40 bg-warn/10 px-4 py-3 text-sm">
+                        <p className="text-xs text-warn">Copy this token now — it is shown only once.</p>
+                        <code className="mt-2 block break-all font-mono text-xs text-ink">{newToken}</code>
                     </div>
                 )}
             </section>

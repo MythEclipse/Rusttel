@@ -2,6 +2,21 @@ import { useEffect, useMemo, useState } from 'react';
 
 import Layout from '../../components/Layout';
 import {
+    Badge,
+    Button,
+    CHART_COLORS,
+    EmptyState,
+    ErrorBanner,
+    Field,
+    Input,
+    LoadingText,
+    Panel as PanelBox,
+    SectionHeader,
+    Select,
+    Textarea,
+    cn,
+} from '../../components/ui';
+import {
     AUTO_DASHBOARD_UID,
     api,
     formatNumber,
@@ -335,54 +350,50 @@ export default function DashboardShow({ uid }: { uid: string }) {
 
     return (
         <Layout title={dashboard?.title ?? 'Dashboard'}>
-            {error && (
-                <div className="mb-4 rounded-md border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-300">
-                    {error}
+            <ErrorBanner message={error} />
+
+            <PanelBox className="p-3 sm:p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button variant={editing ? 'primary' : 'secondary'} size="sm" onClick={() => setEditing(!editing)}>
+                        {editing ? 'Done editing' : 'Edit panels'}
+                    </Button>
+                    <Button size="sm" onClick={exportJson}>
+                        Export JSON
+                    </Button>
+                    <Button
+                        size="sm"
+                        onClick={() => {
+                            if (uid === AUTO_DASHBOARD_UID) {
+                                void load();
+                            } else {
+                                setRefreshTick((tick) => tick + 1);
+                            }
+                        }}
+                    >
+                        Refresh
+                    </Button>
+                    <label className="flex items-center gap-2 font-mono text-[10px] text-faint">
+                        refresh
+                        <Select
+                            value={refreshSeconds}
+                            onChange={(event) => setRefreshSeconds(Number(event.target.value))}
+                            className="w-28 py-1 font-sans text-xs"
+                            title="Auto refresh"
+                        >
+                            <option value={0}>Off</option>
+                            <option value={15}>15s</option>
+                            <option value={30}>30s</option>
+                            <option value={60}>1m</option>
+                        </Select>
+                    </label>
+                    <span className="ml-auto font-mono text-[10px] text-faint">
+                        {uid} · v{dashboard?.version ?? 1} · {dashboard?.folder ?? 'General'}
+                    </span>
                 </div>
-            )}
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-                <button
-                    onClick={() => setEditing(!editing)}
-                    className="rounded-md border border-slate-700 px-3 py-1 text-sm hover:bg-slate-800"
-                >
-                    {editing ? 'Done editing' : 'Edit panels'}
-                </button>
-                <button
-                    onClick={exportJson}
-                    className="rounded-md border border-slate-700 px-3 py-1 text-sm hover:bg-slate-800"
-                >
-                    Export JSON
-                </button>
-                <button
-                    onClick={() => {
-                        if (uid === AUTO_DASHBOARD_UID) {
-                            void load();
-                        } else {
-                            setRefreshTick((tick) => tick + 1);
-                        }
-                    }}
-                    className="rounded-md border border-slate-700 px-3 py-1 text-sm hover:bg-slate-800"
-                >
-                    Refresh
-                </button>
-                <select
-                    value={refreshSeconds}
-                    onChange={(event) => setRefreshSeconds(Number(event.target.value))}
-                    className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                    title="Auto refresh"
-                >
-                    <option value={0}>Auto refresh: off</option>
-                    <option value={15}>Auto refresh: 15s</option>
-                    <option value={30}>Auto refresh: 30s</option>
-                    <option value={60}>Auto refresh: 1m</option>
-                </select>
-                <span className="font-mono text-xs text-slate-500">
-                    {uid} · v{dashboard?.version ?? 1} · {dashboard?.folder ?? 'General'}
-                </span>
-            </div>
+            </PanelBox>
 
             {dashboardVariables.length > 0 && (
-                <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-slate-800 p-3">
+                <PanelBox className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-3 p-4">
                     {dashboardVariables.map((variable) => (
                         <VariableInput
                             key={variable.name}
@@ -391,90 +402,94 @@ export default function DashboardShow({ uid }: { uid: string }) {
                             onChange={(value) => setVariables((current) => ({ ...current, [variable.name]: value }))}
                         />
                     ))}
-                </div>
+                </PanelBox>
             )}
 
             {editing && (
-                <div className="mb-6 space-y-3 rounded-lg border border-slate-800 p-4">
-                    <div className="flex flex-wrap gap-2">
-                        <select
-                            value={newPanel.type}
-                            onChange={(event) => setNewPanel({ ...newPanel, type: event.target.value })}
-                            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                        >
-                            {PANEL_TYPES.map((type) => (
-                                <option key={type} value={type}>
-                                    {type}
-                                </option>
-                            ))}
-                        </select>
-                        <input
-                            placeholder="Title"
-                            value={newPanel.title ?? ''}
-                            onChange={(event) => setNewPanel({ ...newPanel, title: event.target.value })}
-                            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm"
-                        />
-                        <input
-                            placeholder={newPanel.type === 'text' ? 'Text' : 'PromQL / LogQL / TraceQL query'}
-                            value={newPanel.query ?? ''}
-                            onChange={(event) => setNewPanel({ ...newPanel, query: event.target.value })}
-                            className="min-w-80 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-sm"
-                        />
-                        <button
-                            onClick={addPanel}
-                            className="rounded-md bg-emerald-600 px-3 py-1 text-sm font-medium text-white hover:bg-emerald-500"
-                        >
-                            Add panel
-                        </button>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <div>
-                            <label className="mb-1 block text-xs text-slate-500">Variables (JSON)</label>
-                            <textarea
-                                value={variablesText}
-                                onChange={(event) => setVariablesText(event.target.value)}
-                                className="h-28 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs"
-                            />
-                            <button
-                                onClick={() => void saveVariables()}
-                                className="mt-1 rounded-md border border-slate-700 px-3 py-1 text-xs hover:bg-slate-800"
+                <PanelBox className="mt-4 space-y-4 p-4">
+                    <SectionHeader title="Edit panels" meta="add, remove, variables, import" />
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-6">
+                        <Field label="type">
+                            <Select
+                                value={newPanel.type}
+                                onChange={(event) => setNewPanel({ ...newPanel, type: event.target.value })}
                             >
+                                {PANEL_TYPES.map((type) => (
+                                    <option key={type} value={type}>
+                                        {type}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                        <Field label="title" className="lg:col-span-2">
+                            <Input
+                                placeholder="Request rate"
+                                value={newPanel.title ?? ''}
+                                onChange={(event) => setNewPanel({ ...newPanel, title: event.target.value })}
+                            />
+                        </Field>
+                        <Field label="query" className="sm:col-span-2 lg:col-span-2">
+                            <Input
+                                placeholder={newPanel.type === 'text' ? 'Text' : 'PromQL / LogQL / TraceQL query'}
+                                value={newPanel.query ?? ''}
+                                onChange={(event) => setNewPanel({ ...newPanel, query: event.target.value })}
+                                className="font-mono"
+                            />
+                        </Field>
+                        <div className="flex items-end">
+                            <Button variant="primary" onClick={addPanel}>
+                                Add panel
+                            </Button>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div>
+                            <Field label="variables (JSON)">
+                                <Textarea
+                                    value={variablesText}
+                                    onChange={(event) => setVariablesText(event.target.value)}
+                                    className="h-28"
+                                />
+                            </Field>
+                            <Button size="sm" className="mt-2" onClick={() => void saveVariables()}>
                                 Save variables
-                            </button>
+                            </Button>
                         </div>
                         <div>
-                            <label className="mb-1 block text-xs text-slate-500">Import dashboard JSON</label>
-                            <textarea
-                                placeholder="Paste dashboard JSON (Grafana-style uid/title/panels/variables)"
-                                value={importText}
-                                onChange={(event) => setImportText(event.target.value)}
-                                className="h-28 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs"
-                            />
-                            <button
-                                onClick={() => void importJson()}
-                                className="mt-1 rounded-md border border-slate-700 px-3 py-1 text-xs hover:bg-slate-800"
-                            >
+                            <Field label="import dashboard JSON">
+                                <Textarea
+                                    placeholder="Paste dashboard JSON (Grafana-style uid/title/panels/variables)"
+                                    value={importText}
+                                    onChange={(event) => setImportText(event.target.value)}
+                                    className="h-28"
+                                />
+                            </Field>
+                            <Button size="sm" className="mt-2" onClick={() => void importJson()}>
                                 Import JSON
-                            </button>
+                            </Button>
                         </div>
                     </div>
-                </div>
+                </PanelBox>
             )}
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
                 {panels.map((panel, index) => (
-                    <div key={index} className="rounded-lg border border-slate-800 bg-slate-900/40 p-4">
-                        <div className="mb-2 flex items-center justify-between">
-                            <h3 className="text-sm font-medium text-slate-200">
-                                {panel.title || `Panel ${index + 1}`}
-                            </h3>
+                    <PanelBox
+                        key={index}
+                        className={cn('panel-enter min-w-0 p-4', panel.type === 'text' && 'xl:col-span-2')}
+                        style={{ animationDelay: `${Math.min(index, 10) * 25}ms` }}
+                    >
+                        <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                <h3 className="truncate text-sm font-medium text-ink">
+                                    {panel.title || `Panel ${index + 1}`}
+                                </h3>
+                                <Badge>{panel.type}</Badge>
+                            </div>
                             {editing && (
-                                <button
-                                    onClick={() => removePanel(index)}
-                                    className="text-xs text-red-400 hover:text-red-300"
-                                >
+                                <Button size="sm" variant="danger" onClick={() => removePanel(index)}>
                                     Remove
-                                </button>
+                                </Button>
                             )}
                         </div>
                         <PanelView
@@ -483,9 +498,13 @@ export default function DashboardShow({ uid }: { uid: string }) {
                             variables={variables}
                             variableNames={variableNames}
                         />
-                    </div>
+                    </PanelBox>
                 ))}
-                {panels.length === 0 && <p className="text-sm text-slate-500">No panels. Edit panels to add one.</p>}
+                {panels.length === 0 && (
+                    <div className="xl:col-span-2">
+                        <EmptyState title="No panels. Edit panels to add one." />
+                    </div>
+                )}
             </div>
         </Layout>
     );
@@ -502,29 +521,20 @@ function VariableInput({
 }) {
     const options = variable.values ?? [];
     return (
-        <label className="text-xs text-slate-400">
-            {variable.label ?? variable.name}
+        <Field label={variable.label ?? variable.name} className="min-w-32">
             {variable.type === 'textbox' || options.length === 0 ? (
-                <input
-                    value={value}
-                    onChange={(event) => onChange(event.target.value)}
-                    className="mt-1 block rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-100"
-                />
+                <Input value={value} onChange={(event) => onChange(event.target.value)} className="font-mono" />
             ) : (
-                <select
-                    value={value}
-                    onChange={(event) => onChange(event.target.value)}
-                    className="mt-1 block rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-100"
-                >
+                <Select value={value} onChange={(event) => onChange(event.target.value)}>
                     {!options.includes(value) && value && <option value={value}>{value}</option>}
                     {options.map((option) => (
                         <option key={option} value={option}>
                             {option}
                         </option>
                     ))}
-                </select>
+                </Select>
             )}
-        </label>
+        </Field>
     );
 }
 
@@ -541,74 +551,78 @@ function PanelView({
 }) {
     if (panel.type === 'text') {
         return (
-            <p className="whitespace-pre-wrap text-sm text-slate-300">
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted">
                 {substitute(panel.query ?? panel.text ?? '', variables)}
             </p>
         );
     }
     if (panel.type === 'service-map') {
-        if (!result?.graph) return <p className="text-xs text-slate-500">Loading…</p>;
+        if (!result?.graph) return <LoadingText />;
         return (
-            <div className="space-y-1 text-xs">
+            <div className="divide-y divide-line/60 text-xs">
                 {(result.graph.edges ?? []).map((edge, index) => (
-                    <div key={index} className="flex items-center gap-2 font-mono">
-                        <span className="text-emerald-300">{edge.source}</span>
-                        <span className="text-slate-500">→</span>
-                        <span className="text-sky-300">{edge.target}</span>
-                        <span className="text-slate-400">{edge.count} req</span>
-                        {edge.errorCount > 0 && <span className="text-red-400">{edge.errorCount} err</span>}
-                        <span className="text-slate-500">{edge.avgDurationMs.toFixed(1)}ms avg</span>
+                    <div key={index} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 font-mono">
+                        <span className="text-accent">{edge.source}</span>
+                        <span className="text-faint">→</span>
+                        <span className="text-info">{edge.target}</span>
+                        <span className="text-muted">{edge.count} req</span>
+                        {edge.errorCount > 0 && <span className="text-danger">{edge.errorCount} err</span>}
+                        <span className="text-faint">{edge.avgDurationMs.toFixed(1)}ms avg</span>
                     </div>
                 ))}
                 {(result.graph.edges ?? []).length === 0 && (
-                    <p className="text-slate-500">No service edges in the last hour.</p>
+                    <p className="py-2 font-mono text-[11px] text-faint">No service edges in the last hour.</p>
                 )}
             </div>
         );
     }
     if (panel.type === 'trace-list') {
-        if (!result) return <p className="text-xs text-slate-500">Loading…</p>;
+        if (!result) return <LoadingText />;
         const traces = result.traces ?? [];
         return (
-            <table className="w-full text-left text-xs">
-                <thead className="text-slate-500">
-                    <tr>
-                        <th className="py-1">Service</th>
-                        <th className="py-1">Span</th>
-                        <th className="py-1">Duration</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {traces.map((trace) => (
-                        <tr key={trace.traceID} className="border-t border-slate-800">
-                            <td className="py-1">{trace.rootServiceName}</td>
-                            <td className="py-1">
-                                <a
-                                    href={`/explore/traces?trace=${trace.traceID}`}
-                                    className="text-emerald-400 hover:underline"
-                                >
-                                    {trace.rootTraceName}
-                                </a>
-                            </td>
-                            <td className="py-1 font-mono">{trace.durationMs}ms</td>
+            <div className="overflow-x-auto">
+                <table className="w-full min-w-[24rem] text-left text-xs">
+                    <thead>
+                        <tr className="border-b border-line font-mono text-[10px] text-faint">
+                            <th className="py-1.5 pr-3 font-normal">service</th>
+                            <th className="py-1.5 pr-3 font-normal">span</th>
+                            <th className="py-1.5 text-right font-normal">duration</th>
                         </tr>
-                    ))}
-                    {traces.length === 0 && (
-                        <tr>
-                            <td className="py-1 text-slate-500" colSpan={3}>
-                                No traces.
-                            </td>
-                        </tr>
-                    )}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {traces.map((trace) => (
+                            <tr key={trace.traceID} className="border-b border-line/60 last:border-b-0">
+                                <td className="py-1.5 pr-3 text-muted">{trace.rootServiceName}</td>
+                                <td className="py-1.5 pr-3">
+                                    <a
+                                        href={`/explore/traces?trace=${trace.traceID}`}
+                                        className="text-accent underline decoration-accent/40 underline-offset-4"
+                                    >
+                                        {trace.rootTraceName}
+                                    </a>
+                                </td>
+                                <td className="py-1.5 text-right font-mono tabular-nums text-muted">
+                                    {trace.durationMs}ms
+                                </td>
+                            </tr>
+                        ))}
+                        {traces.length === 0 && (
+                            <tr>
+                                <td colSpan={3} className="py-4 text-center text-muted">
+                                    No traces.
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
         );
     }
     if (!result) {
-        return <p className="text-xs text-slate-500">Loading…</p>;
+        return <LoadingText />;
     }
     if (result.error) {
-        return <p className="text-xs text-red-400">{result.error}</p>;
+        return <p className="font-mono text-[11px] text-danger">{result.error}</p>;
     }
     if (panel.type === 'logs') {
         const lines = (result.logs ?? []).flatMap((stream) =>
@@ -616,16 +630,16 @@ function PanelView({
         );
         lines.sort((a, b) => b.ts - a.ts);
         return (
-            <div className="max-h-64 space-y-1 overflow-y-auto font-mono text-[11px]">
+            <div className="max-h-64 divide-y divide-line/60 overflow-y-auto font-mono text-[11px]">
                 {lines.slice(0, 50).map((line, index) => (
-                    <div key={index} className="flex gap-2">
-                        <span className="shrink-0 text-slate-500">
+                    <div key={index} className="flex gap-2 py-1.5">
+                        <span className="shrink-0 text-faint">
                             {new Date(line.ts / 1_000_000).toLocaleTimeString()}
                         </span>
-                        <span className="min-w-0 flex-1 break-all text-slate-300">{line.line}</span>
+                        <span className="min-w-0 flex-1 break-all text-muted">{line.line}</span>
                     </div>
                 ))}
-                {lines.length === 0 && <p className="text-slate-500">No log lines.</p>}
+                {lines.length === 0 && <p className="py-2 text-faint">No log lines.</p>}
             </div>
         );
     }
@@ -633,9 +647,9 @@ function PanelView({
     if (panel.type === 'stat') {
         const last = series[0]?.values[series[0].values.length - 1];
         return (
-            <div className="text-3xl font-semibold text-white">
+            <div className="font-serif text-5xl leading-none tabular-nums text-ink">
                 {last ? formatNumber(Number(last[1])) : '—'}
-                {panel.unit && <span className="ml-1 text-sm text-slate-400">{panel.unit}</span>}
+                {panel.unit && <span className="ml-1 font-sans text-sm text-muted">{panel.unit}</span>}
             </div>
         );
     }
@@ -648,48 +662,64 @@ function PanelView({
         const circumference = 2 * Math.PI * radius;
         return (
             <div className="flex items-center gap-4">
-                <svg viewBox="0 0 120 120" className="h-32 w-32">
-                    <circle cx="60" cy="60" r={radius} fill="none" stroke="#1e293b" strokeWidth="10" />
+                <svg viewBox="0 0 120 120" className="size-32">
                     <circle
                         cx="60"
                         cy="60"
                         r={radius}
                         fill="none"
-                        stroke="#34d399"
+                        strokeWidth="10"
+                        style={{ stroke: 'var(--color-line)' }}
+                    />
+                    <circle
+                        cx="60"
+                        cy="60"
+                        r={radius}
+                        fill="none"
                         strokeWidth="10"
                         strokeDasharray={`${circumference * fraction} ${circumference}`}
                         transform="rotate(-90 60 60)"
+                        style={{ stroke: 'var(--color-accent)' }}
                     />
-                    <text x="60" y="66" textAnchor="middle" fill="#e2e8f0" fontSize="16">
+                    <text
+                        x="60"
+                        y="66"
+                        textAnchor="middle"
+                        fontSize="16"
+                        className="font-mono"
+                        style={{ fill: 'var(--color-ink)' }}
+                    >
                         {formatNumber(last)}
                     </text>
                 </svg>
-                <span className="text-xs text-slate-400">{panel.unit ?? ''}</span>
+                <span className="font-mono text-[11px] text-muted">{panel.unit ?? ''}</span>
             </div>
         );
     }
     if (panel.type === 'table') {
         return (
-            <table className="w-full text-left text-xs">
-                <thead className="text-slate-500">
-                    <tr>
-                        <th className="py-1">Series</th>
-                        <th className="py-1">Last</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {series.map((item, index) => (
-                        <tr key={index} className="border-t border-slate-800">
-                            <td className="py-1 font-mono text-slate-300">
-                                {item.metric.__name__} {labelText(item.metric)}
-                            </td>
-                            <td className="py-1 font-mono">
-                                {formatNumber(Number(item.values[item.values.length - 1]?.[1] ?? NaN))}
-                            </td>
+            <div className="overflow-x-auto">
+                <table className="w-full min-w-[22rem] text-left text-xs">
+                    <thead>
+                        <tr className="border-b border-line font-mono text-[10px] text-faint">
+                            <th className="py-1.5 pr-3 font-normal">series</th>
+                            <th className="py-1.5 text-right font-normal">last</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {series.map((item, index) => (
+                            <tr key={index} className="border-b border-line/60 last:border-b-0">
+                                <td className="py-1.5 pr-3 font-mono text-muted">
+                                    {item.metric.__name__} {labelText(item.metric)}
+                                </td>
+                                <td className="py-1.5 text-right font-mono tabular-nums text-ink">
+                                    {formatNumber(Number(item.values[item.values.length - 1]?.[1] ?? NaN))}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         );
     }
     if (panel.type === 'heatmap') {
@@ -702,7 +732,7 @@ function Heatmap({ series }: { series: MatrixSeries[] }) {
     const buckets = 24;
     const counts: number[] = Array.from({ length: buckets }, () => 0);
     const allTimes = series.flatMap((item) => item.values.map(([time]) => time));
-    if (allTimes.length === 0) return <p className="text-xs text-slate-500">No data.</p>;
+    if (allTimes.length === 0) return <p className="font-mono text-[11px] text-faint">No data.</p>;
     const minTime = Math.min(...allTimes);
     const maxTime = Math.max(...allTimes);
     const span = maxTime - minTime || 1;
@@ -719,15 +749,16 @@ function Heatmap({ series }: { series: MatrixSeries[] }) {
                 {counts.map((count, index) => (
                     <div
                         key={index}
-                        className="flex-1 rounded-sm"
+                        className="flex-1"
                         style={{
-                            background: `rgba(52, 211, 153, ${0.1 + (count / maxCount) * 0.9})`,
+                            background: 'var(--color-accent)',
+                            opacity: 0.12 + (count / maxCount) * 0.88,
                         }}
                         title={`${count} samples`}
                     />
                 ))}
             </div>
-            <div className="mt-1 flex justify-between text-[10px] text-slate-500">
+            <div className="mt-1.5 flex justify-between font-mono text-[10px] text-faint">
                 <span>{new Date(minTime * 1000).toLocaleTimeString()}</span>
                 <span>{new Date(maxTime * 1000).toLocaleTimeString()}</span>
             </div>
@@ -736,7 +767,7 @@ function Heatmap({ series }: { series: MatrixSeries[] }) {
 }
 
 function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSeries[]; variableNames: string[] }) {
-    if (series.length === 0) return <p className="text-xs text-slate-500">No data.</p>;
+    if (series.length === 0) return <p className="font-mono text-[11px] text-faint">No data.</p>;
     const width = 480;
     const height = 140;
     const padding = 8;
@@ -748,16 +779,25 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
     const maxValue = Math.max(...allValues);
     const spanTime = maxTime - minTime || 1;
     const spanValue = maxValue - minValue || 1;
-    const colors = ['#34d399', '#60a5fa', '#f59e0b', '#f472b6', '#a78bfa'];
     return (
         <div>
-            <svg viewBox={`0 0 ${width} ${height}`} className="h-36 w-full">
+            <svg viewBox={`0 0 ${width} ${height}`} className="h-36 w-full" role="img" aria-label="Panel chart">
+                {[0.25, 0.5, 0.75].map((fraction) => (
+                    <line
+                        key={fraction}
+                        x1={padding}
+                        y1={padding + fraction * (height - padding * 2)}
+                        x2={width - padding}
+                        y2={padding + fraction * (height - padding * 2)}
+                        style={{ stroke: 'var(--color-line)', strokeDasharray: '2 5' }}
+                    />
+                ))}
                 {series.slice(0, 10).map((item, index) => (
                     <polyline
                         key={index}
                         fill="none"
-                        stroke={colors[index % colors.length]}
                         strokeWidth="1.5"
+                        style={{ stroke: CHART_COLORS[index % CHART_COLORS.length] }}
                         points={item.values
                             .map(([time, value]) => {
                                 const x = padding + ((time - minTime) / spanTime) * (width - padding * 2);
@@ -771,14 +811,16 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
                     />
                 ))}
             </svg>
-            <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-slate-400">
+            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-muted">
                 {series.slice(0, 10).map((item, index) => (
-                    <span key={index}>
+                    <span key={index} className="flex min-w-0 items-center gap-1.5">
                         <span
-                            className="mr-1 inline-block h-2 w-2 rounded-full"
-                            style={{ background: colors[index % colors.length] }}
+                            className="inline-block size-2 shrink-0"
+                            style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}
                         />
-                        {item.metric.__name__} {labelText(item.metric)}
+                        <span className="truncate">
+                            {item.metric.__name__} {labelText(item.metric)}
+                        </span>
                     </span>
                 ))}
             </div>
