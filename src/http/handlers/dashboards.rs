@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use laravel::http::{Request, Response};
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -73,9 +75,11 @@ pub async fn store(request: Request) -> Response {
     }
 }
 
-/// Generates (or refreshes) the automatic dashboard containing one timeseries panel for
-/// every metric currently known in the tenant. It is idempotent: when the metric set has not
-/// changed, the stored dashboard is returned without bumping its version.
+/// Generates (or refreshes) the automatic dashboard from the tenant's metric catalogue.
+/// Metrics are grouped by service prefix, counters become 5m rates, histogram buckets
+/// become p95 panels, process start times become uptime stats and scalar Rusttel gauges
+/// become stat panels. It is idempotent: when the generated panels have not changed, the
+/// stored dashboard is returned without bumping its version.
 pub async fn auto_generate(request: Request) -> Response {
     let project = match resolve_project(&request).await {
         Ok(project) => project,
@@ -91,24 +95,7 @@ pub async fn auto_generate(request: Request) -> Response {
     }
 
     let metrics = tsdb.label_values("__name__");
-    let mut panels: Vec<serde_json::Value> = metrics
-        .into_iter()
-        .filter(|metric| !metric.is_empty())
-        .map(|metric| {
-            json!({
-                "type": "timeseries",
-                "title": metric,
-                "query": metric,
-            })
-        })
-        .collect();
-    if panels.is_empty() {
-        panels.push(json!({
-            "type": "text",
-            "title": "No metrics yet",
-            "text": "No metrics have been ingested or scraped for this tenant yet.",
-        }));
-    }
+    let panels = build_auto_panels(&metrics);
     let title = AUTO_DASHBOARD_TITLE.to_string();
     let folder = "Auto".to_string();
     let tags = json!(["auto", "metrics", "all-stats"]);
@@ -172,6 +159,179 @@ pub async fn auto_generate(request: Request) -> Response {
         Ok(dashboard) => (StatusCode::CREATED, Json(json!({ "data": dashboard }))).into_response(),
         Err(error) => internal_error(error.to_string()),
     }
+}
+
+fn build_auto_panels(metrics: &[String]) -> Vec<serde_json::Value> {
+    let set: BTreeSet<&str> = metrics
+        .iter()
+        .map(String::as_str)
+        .filter(|metric| !metric.is_empty())
+        .collect();
+    let mut handled: BTreeSet<String> = BTreeSet::new();
+    let mut panels: Vec<serde_json::Value> = Vec::new();
+    let services = [
+        ("GitFerrum", "gitferrum"),
+        ("TeleUploader", "teleuploader"),
+        ("Rusttel", "rusttel"),
+    ];
+
+    let mut overview: Vec<serde_json::Value> = Vec::new();
+    if set.contains("up") {
+        overview.push(json!({
+            "type": "stat",
+            "title": "Targets up",
+            "query": "sum(up)",
+        }));
+        handled.insert("up".to_string());
+    }
+    for (label, prefix) in services {
+        let request_metric = format!("{prefix}_http_requests_total");
+        if set.contains(request_metric.as_str()) {
+            overview.push(json!({
+                "type": "stat",
+                "title": format!("{label} req/s"),
+                "query": format!("sum(rate({request_metric}[5m]))"),
+                "unit": "req/s",
+            }));
+            handled.insert(request_metric);
+        }
+    }
+    if set.contains("scrape_duration_seconds") {
+        overview.push(json!({
+            "type": "stat",
+            "title": "Worst scrape",
+            "query": "max(scrape_duration_seconds)",
+            "unit": "s",
+        }));
+    }
+    if !overview.is_empty() {
+        panels.push(json!({
+            "type": "section",
+            "title": "Overview",
+            "query": "fleet health at a glance",
+        }));
+        panels.extend(overview);
+    }
+
+    for (label, prefix) in [
+        ("GitFerrum", "gitferrum"),
+        ("TeleUploader", "teleuploader"),
+        ("Rusttel", "rusttel"),
+        ("Scrape", "scrape"),
+    ] {
+        let group_prefix = format!("{prefix}_");
+        let group_metrics: Vec<&str> = metrics
+            .iter()
+            .map(String::as_str)
+            .filter(|metric| metric.starts_with(&group_prefix))
+            .collect();
+        if group_metrics.is_empty() {
+            continue;
+        }
+        let mut group_panels: Vec<serde_json::Value> = Vec::new();
+        let mut histogram_bases: BTreeSet<String> = BTreeSet::new();
+        for metric in &group_metrics {
+            if let Some(base) = metric.strip_suffix("_bucket") {
+                let count = format!("{base}_count");
+                if group_metrics.contains(&count.as_str()) {
+                    histogram_bases.insert(base.to_string());
+                }
+            }
+        }
+        for base in &histogram_bases {
+            let bucket = format!("{base}_bucket");
+            group_panels.push(json!({
+                "type": "timeseries",
+                "title": format!("{base} p95"),
+                "query": format!("histogram_quantile(0.95, sum by (le) (rate({bucket}[5m])))"),
+                "unit": "s",
+            }));
+            handled.insert(bucket);
+            handled.insert(format!("{base}_count"));
+            handled.insert(format!("{base}_sum"));
+        }
+        for metric in &group_metrics {
+            if handled.contains(*metric) {
+                continue;
+            }
+            let name = metric.to_string();
+            if name.ends_with("_process_start_time_seconds") {
+                group_panels.push(json!({
+                    "type": "stat",
+                    "title": format!("{name} uptime"),
+                    "query": format!("time() - {name}"),
+                    "unit": "s",
+                }));
+            } else if name.ends_with("_total") {
+                group_panels.push(json!({
+                    "type": "timeseries",
+                    "title": name,
+                    "query": format!("sum by (job, status) (rate({name}[5m]))"),
+                }));
+            } else if name.ends_with("_sum") || name.ends_with("_count") || name.ends_with("_bucket") {
+                group_panels.push(json!({
+                    "type": "timeseries",
+                    "title": format!("{name} rate"),
+                    "query": format!("sum by (job) (rate({name}[5m]))"),
+                }));
+            } else if prefix == "rusttel" {
+                group_panels.push(json!({
+                    "type": "stat",
+                    "title": name,
+                    "query": format!("sum({name})"),
+                }));
+            } else {
+                group_panels.push(json!({
+                    "type": "timeseries",
+                    "title": name,
+                    "query": name,
+                }));
+            }
+            handled.insert(name);
+        }
+        if !group_panels.is_empty() {
+            panels.push(json!({
+                "type": "section",
+                "title": label,
+                "query": format!("{} metrics", group_metrics.len()),
+            }));
+            panels.extend(group_panels);
+        }
+    }
+
+    let mut remaining: Vec<serde_json::Value> = Vec::new();
+    for metric in metrics {
+        if metric.is_empty() || handled.contains(metric) {
+            continue;
+        }
+        let query = if metric.ends_with("_total") {
+            format!("sum by (job, status) (rate({metric}[5m]))")
+        } else {
+            metric.clone()
+        };
+        remaining.push(json!({
+            "type": "timeseries",
+            "title": metric,
+            "query": query,
+        }));
+    }
+    if !remaining.is_empty() {
+        panels.push(json!({
+            "type": "section",
+            "title": "Other metrics",
+            "query": format!("{} metrics", remaining.len()),
+        }));
+        panels.extend(remaining);
+    }
+
+    if panels.is_empty() {
+        panels.push(json!({
+            "type": "text",
+            "title": "No metrics yet",
+            "text": "No metrics have been ingested or scraped for this tenant yet.",
+        }));
+    }
+    panels
 }
 
 pub async fn show(Params(uid): Params<String>, request: Request) -> Response {

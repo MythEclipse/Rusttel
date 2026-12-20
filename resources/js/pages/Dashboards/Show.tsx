@@ -49,7 +49,18 @@ interface PanelResult {
     error?: string;
 }
 
-const PANEL_TYPES = ['timeseries', 'stat', 'gauge', 'table', 'logs', 'heatmap', 'service-map', 'trace-list', 'text'];
+const PANEL_TYPES = [
+    'timeseries',
+    'stat',
+    'gauge',
+    'table',
+    'logs',
+    'heatmap',
+    'service-map',
+    'trace-list',
+    'text',
+    'section',
+];
 
 function labelText(metric: Record<string, string>): string {
     return Object.entries(metric)
@@ -472,36 +483,58 @@ export default function DashboardShow({ uid }: { uid: string }) {
                 </PanelBox>
             )}
 
-            <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
-                {panels.map((panel, index) => (
-                    <PanelBox
-                        key={index}
-                        className={cn('panel-enter min-w-0 p-4', panel.type === 'text' && 'xl:col-span-2')}
-                        style={{ animationDelay: `${Math.min(index, 10) * 25}ms` }}
-                    >
-                        <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-2">
-                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                <h3 className="truncate text-sm font-medium text-ink">
-                                    {panel.title || `Panel ${index + 1}`}
-                                </h3>
-                                <Badge>{panel.type}</Badge>
+            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                {panels.map((panel, index) => {
+                    if (panel.type === 'section') {
+                        return (
+                            <div
+                                key={index}
+                                className="panel-enter mt-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2 md:col-span-2 xl:col-span-4"
+                                style={{ animationDelay: `${Math.min(index, 10) * 25}ms` }}
+                            >
+                                <h2 className="font-serif text-3xl leading-none tracking-tight text-ink">
+                                    {panel.title}
+                                </h2>
+                                <span className="font-mono text-[10px] text-faint">{panel.query}</span>
                             </div>
-                            {editing && (
-                                <Button size="sm" variant="danger" onClick={() => removePanel(index)}>
-                                    Remove
-                                </Button>
-                            )}
-                        </div>
-                        <PanelView
-                            panel={panel}
-                            result={results[index]}
-                            variables={variables}
-                            variableNames={variableNames}
-                        />
-                    </PanelBox>
-                ))}
+                        );
+                    }
+                    const span =
+                        panel.type === 'text'
+                            ? 'md:col-span-2 xl:col-span-4'
+                            : panel.type === 'stat' || panel.type === 'gauge'
+                              ? 'xl:col-span-1'
+                              : 'md:col-span-1 xl:col-span-2';
+                    return (
+                        <PanelBox
+                            key={index}
+                            className={cn('panel-enter min-w-0 p-4', span)}
+                            style={{ animationDelay: `${Math.min(index, 10) * 25}ms` }}
+                        >
+                            <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-2">
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <h3 className="truncate text-sm font-medium text-ink">
+                                        {panel.title || `Panel ${index + 1}`}
+                                    </h3>
+                                    <Badge>{panel.type}</Badge>
+                                </div>
+                                {editing && (
+                                    <Button size="sm" variant="danger" onClick={() => removePanel(index)}>
+                                        Remove
+                                    </Button>
+                                )}
+                            </div>
+                            <PanelView
+                                panel={panel}
+                                result={results[index]}
+                                variables={variables}
+                                variableNames={variableNames}
+                            />
+                        </PanelBox>
+                    );
+                })}
                 {panels.length === 0 && (
-                    <div className="xl:col-span-2">
+                    <div className="md:col-span-2 xl:col-span-4">
                         <EmptyState title="No panels. Edit panels to add one." />
                     </div>
                 )}
@@ -779,6 +812,7 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
     const maxValue = Math.max(...allValues);
     const spanTime = maxTime - minTime || 1;
     const spanValue = maxValue - minValue || 1;
+    const flat = maxValue === minValue;
     return (
         <div>
             <svg viewBox={`0 0 ${width} ${height}`} className="h-36 w-full" role="img" aria-label="Panel chart">
@@ -801,10 +835,11 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
                         points={item.values
                             .map(([time, value]) => {
                                 const x = padding + ((time - minTime) / spanTime) * (width - padding * 2);
-                                const y =
-                                    height -
-                                    padding -
-                                    ((Number(value) - minValue) / spanValue) * (height - padding * 2);
+                                const y = flat
+                                    ? height / 2
+                                    : height -
+                                      padding -
+                                      ((Number(value) - minValue) / spanValue) * (height - padding * 2);
                                 return `${x},${y}`;
                             })
                             .join(' ')}
@@ -819,7 +854,8 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
                             style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}
                         />
                         <span className="truncate">
-                            {item.metric.__name__} {labelText(item.metric)}
+                            {item.metric.__name__ ? `${item.metric.__name__} ` : ''}
+                            {labelText(item.metric)}
                         </span>
                     </span>
                 ))}
