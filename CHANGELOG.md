@@ -26,11 +26,12 @@ Versions are assigned when releases are tagged; entries below are grouped under
 - Dependabot auto-merge and CodeQL workflows from the ops template.
 - Automatic "All stats (auto)" dashboard: `POST /api/dashboards/auto` generates one
   timeseries panel per metric in the tenant, updates idempotently as new metrics arrive,
-  and is created automatically from the Dashboards page. Dashboards now auto-refresh
-  (30s default, configurable) and run panel queries in parallel.
+  and is created automatically from the Dashboards page.
 
 ### Changed
 
+- Dashboard panels auto-refresh (30s default, configurable: off/15s/30s/1m) and panel
+  queries run in parallel instead of sequentially.
 - S3/tiered integration tests skip when S3 credentials are not configured, and
   workflow YAML is formatted to pass `npm run check`.
 
