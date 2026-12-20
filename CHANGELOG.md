@@ -41,7 +41,8 @@ Versions are assigned when releases are tagged; entries below are grouped under
   was rebuilt with shared `ui.tsx` primitives, hairline panels, token-driven SVG charts and
   reduced-motion-safe motion.
 - Dashboard panels auto-refresh (30s default, configurable: off/15s/30s/1m) and panel
-  queries run in parallel instead of sequentially.
+  queries run in parallel instead of sequentially. Timeseries panels fill the first series
+  area and highlight on hover; flat series center instead of hugging the baseline.
 - S3/tiered integration tests skip when S3 credentials are not configured, and
   workflow YAML is formatted to pass `npm run check`.
 
