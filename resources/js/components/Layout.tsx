@@ -280,7 +280,7 @@ export default function Layout({ title, children }: { title: string; children: R
 
             <main className="relative mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-10">
                 <div className="mb-6 sm:mb-8">
-                    <h1 className="text-balance font-serif text-4xl leading-[0.95] tracking-tight text-ink sm:text-5xl lg:text-6xl">
+                    <h1 className="text-balance font-serif text-4xl leading-[1.02] tracking-tight text-ink sm:text-5xl lg:text-6xl">
                         {title}
                     </h1>
                     <div className="title-rule mt-4 h-px w-full" aria-hidden="true" />
