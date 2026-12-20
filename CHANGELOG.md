@@ -44,6 +44,10 @@ Versions are assigned when releases are tagged; entries below are grouped under
 
 ### Fixed
 
+- The login page receives `version` and `storageMode` from the server so its masthead and
+  footer no longer render blank values; faint text contrast is raised, display heading
+  leading is loosened, the login endpoint list balances into two columns on mobile, and the
+  overview stat strip uses a hairline gap grid instead of per-cell borders.
 - Queries whose range lies entirely inside the hot retention window skip the S3 block
   listing and prefetch, so recent scraped metrics stay fast even as cold blocks accumulate.
 - Query handlers rescan TSDB block directories when they change, so blocks flushed by the
