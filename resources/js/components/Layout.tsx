@@ -2,6 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { currentTenant, setTenant, type SharedProps } from '../lib/api';
+import { BrandMark } from './BrandMark';
 import { Badge, Select, cn } from './ui';
 
 const NAV = [
@@ -18,20 +19,6 @@ function isActive(url: string, href: string): boolean {
     const path = url.split('?')[0] || '/';
     if (href === '/') return path === '/';
     return path === href || path.startsWith(`${href}/`);
-}
-
-function LogoMark({ className }: { className?: string }) {
-    return (
-        <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className={className}>
-            <path
-                d="M2 19h5l3-12 4 16 4-10 3 6h5"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="square"
-                strokeLinejoin="miter"
-            />
-        </svg>
-    );
 }
 
 function ThemeIcon({ light }: { light: boolean }) {
@@ -115,15 +102,20 @@ export default function Layout({ title, children }: { title: string; children: R
 
     return (
         <div className="relative min-h-dvh overflow-x-clip bg-ground text-ink">
-            <Head title={`${title} · Rusttel`} />
+            <Head title={`${title} · Rusttel`}>
+                <meta
+                    head-key="description"
+                    name="description"
+                    content={`${title} — Rusttel self-hosted telemetry console for metrics, logs, traces, alerts and dashboards.`}
+                />
+                <meta head-key="og:title" property="og:title" content={`${title} · Rusttel`} />
+            </Head>
             <div aria-hidden="true" className="app-grid-bg pointer-events-none fixed inset-0 -z-10" />
 
             <header className="sticky top-0 z-40 border-b border-line bg-ground">
                 <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:px-8">
                     <Link href="/" className="group flex min-w-0 items-center gap-3">
-                        <span className="flex size-9 shrink-0 items-center justify-center border border-accent/60 bg-accent-soft text-accent transition-colors group-hover:bg-accent group-hover:text-accent-ink">
-                            <LogoMark className="size-5" />
-                        </span>
+                        <BrandMark className="pixel-frame group-hover:border-accent" />
                         <span className="min-w-0">
                             <span className="block font-serif text-[28px] leading-none tracking-tight text-ink">
                                 Rusttel
@@ -290,8 +282,11 @@ export default function Layout({ title, children }: { title: string; children: R
 
             <footer className="relative border-t border-line">
                 <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-4 font-mono text-[10px] text-faint sm:px-6 lg:px-8">
-                    <span>
-                        Rusttel v{props.version} · tenant {tenant} · storage {props.storageMode}
+                    <span className="flex items-center gap-2">
+                        <BrandMark size="sm" className="size-5" />
+                        <span>
+                            Rusttel v{props.version} · tenant {tenant} · storage {props.storageMode}
+                        </span>
                     </span>
                     <span className="flex items-center gap-3">
                         <a href="/metrics" target="_blank" rel="noreferrer" className="hover:text-ink">

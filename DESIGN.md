@@ -25,3 +25,10 @@
 All tokens live in `resources/css/app.css` under `@theme`; `html.light` overrides the same
 names for runtime theming without `@theme inline`. Shared primitives live in
 `resources/js/components/ui.tsx`.
+
+## Brand assets
+
+Pixel-crisp emblem and social assets live in `public/` (`logo.png`, `favicon.svg`, `favicon.ico`,
+`favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`,
+`og-image.png`, `site.webmanifest`) and are rendered through `resources/js/components/BrandMark.tsx`
+with the `.pixelated` utility.

@@ -133,6 +133,18 @@ html.light {
     .live-dot {
         animation: live-pulse 1.8s ease-in-out infinite;
     }
+
+    .pixelated {
+        image-rendering: -moz-crisp-edges;
+        image-rendering: crisp-edges;
+        image-rendering: pixelated;
+    }
+
+    .pixel-frame {
+        box-shadow:
+            0 0 0 1px var(--color-line-strong),
+            2px 2px 0 0 var(--color-accent-soft);
+    }
 }
 
 @keyframes rule-draw {

@@ -1,5 +1,7 @@
 import { Head } from '@inertiajs/react';
 
+import { BrandMark } from '../components/BrandMark';
+
 interface Props {
     laravelVersion: string;
 }
@@ -7,22 +9,19 @@ interface Props {
 export default function Welcome({ laravelVersion }: Props) {
     return (
         <div className="relative flex min-h-dvh flex-col overflow-hidden bg-ground text-ink">
-            <Head title="Rusttel" />
+            <Head title="Rusttel — Self-Hosted Telemetry Console">
+                <meta
+                    head-key="description"
+                    name="description"
+                    content="Rusttel collects OTLP, Prometheus and Loki telemetry in one self-hosted observability console."
+                />
+                <meta head-key="og:title" property="og:title" content="Rusttel — Self-Hosted Telemetry Console" />
+            </Head>
             <div aria-hidden="true" className="app-grid-bg pointer-events-none fixed inset-0 -z-10" />
 
             <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-center px-4 py-10 sm:px-6 lg:px-8">
                 <div className="flex items-center gap-3">
-                    <span className="flex size-9 items-center justify-center border border-accent/60 bg-accent-soft text-accent">
-                        <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className="size-5">
-                            <path
-                                d="M2 19h5l3-12 4 16 4-10 3 6h5"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="square"
-                                strokeLinejoin="miter"
-                            />
-                        </svg>
-                    </span>
+                    <BrandMark size="lg" className="pixel-frame" />
                     <span className="font-mono text-[11px] text-faint">Laravel Rust v{laravelVersion}</span>
                 </div>
 

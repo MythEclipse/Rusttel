@@ -1,5 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
 
+import { BrandMark } from '../../components/BrandMark';
 import type { SharedProps } from '../../lib/api';
 
 export default function Login() {
@@ -8,23 +9,20 @@ export default function Login() {
 
     return (
         <div className="relative flex min-h-dvh overflow-hidden bg-ground text-ink">
-            <Head title="Sign in · Rusttel" />
+            <Head title="Sign in · Rusttel">
+                <meta
+                    head-key="description"
+                    name="description"
+                    content="Sign in to Rusttel — self-hosted observability console for metrics, logs, traces and alerts."
+                />
+                <meta head-key="og:title" property="og:title" content="Sign in · Rusttel" />
+            </Head>
             <div aria-hidden="true" className="app-grid-bg pointer-events-none fixed inset-0 -z-10" />
 
             <div className="relative mx-auto grid w-full max-w-[1280px] grid-cols-1 items-stretch px-4 py-8 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-8 lg:py-12">
                 <div className="flex min-w-0 flex-col justify-between gap-10">
                     <div className="flex items-center gap-3">
-                        <span className="flex size-9 items-center justify-center border border-accent/60 bg-accent-soft text-accent">
-                            <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className="size-5">
-                                <path
-                                    d="M2 19h5l3-12 4 16 4-10 3 6h5"
-                                    stroke="currentColor"
-                                    strokeWidth="1.8"
-                                    strokeLinecap="square"
-                                    strokeLinejoin="miter"
-                                />
-                            </svg>
-                        </span>
+                        <BrandMark size="lg" className="pixel-frame" />
                         <span className="font-mono text-[11px] text-faint">telemetry console · v{props.version}</span>
                     </div>
 
