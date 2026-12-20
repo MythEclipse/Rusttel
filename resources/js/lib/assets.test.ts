@@ -7,6 +7,12 @@ const PUBLIC = join(fileURLToPath(new URL('../../../public', import.meta.url)));
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+// An SVG may legitimately begin with an XML declaration (e.g. `<?xml ... ?>`);
+// strip it before asserting the document root so the check stays robust.
+function svgRoot(markup: string): string {
+    return markup.replace(/^\s*<\?xml[^>]*\?>\s*/u, '');
+}
+
 const assets = [
     { path: 'apple-touch-icon.png', type: 'png' },
     { path: 'favicon.svg', type: 'svg' },
@@ -26,8 +32,20 @@ describe('brand assets', () => {
             expect(contents.subarray(0, PNG_SIGNATURE.length)).toEqual(PNG_SIGNATURE);
         } else {
             const markup = contents.toString('utf8');
-            expect(markup.startsWith('<svg')).toBe(true);
+            expect(svgRoot(markup).startsWith('<svg')).toBe(true);
             expect(markup.includes('</svg>')).toBe(true);
         }
+    });
+});
+
+describe('svgRoot', () => {
+    test('strips an xml declaration before the svg root element', () => {
+        expect(svgRoot('<?xml version="1.0" encoding="UTF-8"?><svg></svg>').startsWith('<svg')).toBe(true);
+    });
+    test('treats svg without a declaration unchanged', () => {
+        expect(svgRoot('<svg></svg>').startsWith('<svg')).toBe(true);
+    });
+    test('ignores leading whitespace before the declaration', () => {
+        expect(svgRoot('\n<?xml version="1.0"?><svg></svg>').startsWith('<svg')).toBe(true);
     });
 });
