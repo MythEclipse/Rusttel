@@ -48,6 +48,10 @@ Versions are assigned when releases are tagged; entries below are grouped under
 
 ### Fixed
 
+- The auto dashboard no longer dumps every metric as a raw timeseries: panels are grouped
+  into Overview/GitFerrum/TeleUploader/Rusttel/Scrape with rate, p95, uptime and stat
+  queries, and the dashboard grid uses section headers with area-filled charts and hover
+  highlighting.
 - The login page receives `version` and `storageMode` from the server so its masthead and
   footer no longer render blank values; faint text contrast is raised, display heading
   leading is loosened, the login endpoint list balances into two columns on mobile, and the
