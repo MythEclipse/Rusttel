@@ -40,6 +40,17 @@ export default function Login() {
                             <span>POST /v1/traces</span>
                             <span>GET /metrics</span>
                         </div>
+
+                        <div className="pixel-frame mt-8 max-w-lg overflow-hidden border border-line-strong bg-[#070b09]">
+                            <img
+                                src="/hero-console.webp"
+                                alt="Pixel-art self-hosted telemetry console desk with waveform monitor and server cube"
+                                width={1280}
+                                height={720}
+                                decoding="async"
+                                className="pixelated block aspect-video w-full object-cover"
+                            />
+                        </div>
                     </div>
 
                     <div className="hidden items-center gap-3 border-t border-line pt-4 font-mono text-[10px] text-faint lg:flex">

@@ -12,15 +12,16 @@ const SIZES: Record<NonNullable<BrandMarkProps['size']>, string> = {
 };
 
 export function BrandMark({ size = 'md', className }: BrandMarkProps) {
+    const px = size === 'lg' ? 48 : size === 'sm' ? 24 : 36;
     return (
         <img
             src="/logo.png"
             alt="Rusttel pixel emblem"
-            width={size === 'lg' ? 48 : size === 'sm' ? 24 : 36}
-            height={size === 'lg' ? 48 : size === 'sm' ? 24 : 36}
+            width={px}
+            height={px}
             decoding="async"
             className={cn(
-                'pixelated shrink-0 select-none border border-line-strong bg-ground transition-colors',
+                'pixelated shrink-0 select-none border border-line-strong bg-[#070b09] transition-colors',
                 SIZES[size],
                 className,
             )}

@@ -28,7 +28,7 @@ names for runtime theming without `@theme inline`. Shared primitives live in
 
 ## Brand assets
 
-Pixel-crisp emblem and social assets live in `public/` (`logo.png`, `favicon.svg`, `favicon.ico`,
-`favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`,
-`og-image.png`, `site.webmanifest`) and are rendered through `resources/js/components/BrandMark.tsx`
-with the `.pixelated` utility.
+Pixel-crisp emblem, console illustration, and social assets live in `public/` (`logo.png`,
+`favicon.svg`, `favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`,
+`icon-192.png`, `icon-512.png`, `og-image.png`, `hero-console.webp`, `site.webmanifest`) and are
+rendered through `resources/js/components/BrandMark.tsx` with the `.pixelated` utility.

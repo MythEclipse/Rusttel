@@ -20,15 +20,30 @@ export default function Welcome({ laravelVersion }: Props) {
             <div aria-hidden="true" className="app-grid-bg pointer-events-none fixed inset-0 -z-10" />
 
             <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-center px-4 py-10 sm:px-6 lg:px-8">
-                <div className="flex items-center gap-3">
-                    <BrandMark size="lg" className="pixel-frame" />
-                    <span className="font-mono text-[11px] text-faint">Laravel Rust v{laravelVersion}</span>
-                </div>
+                <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
+                    <div>
+                        <div className="flex items-center gap-3">
+                            <BrandMark size="lg" className="pixel-frame" />
+                            <span className="font-mono text-[11px] text-faint">Laravel Rust v{laravelVersion}</span>
+                        </div>
 
-                <h1 className="mt-8 max-w-3xl text-balance font-serif text-6xl leading-[1.0] tracking-tight text-ink sm:text-7xl">
-                    Rusttel is ready to collect your telemetry.
-                </h1>
-                <div className="title-rule mt-6 h-px w-full max-w-3xl" aria-hidden="true" />
+                        <h1 className="mt-8 max-w-3xl text-balance font-serif text-6xl leading-[1.0] tracking-tight text-ink sm:text-7xl">
+                            Rusttel is ready to collect your telemetry.
+                        </h1>
+                        <div className="title-rule mt-6 h-px w-full max-w-3xl" aria-hidden="true" />
+                    </div>
+
+                    <div className="pixel-frame overflow-hidden border border-line-strong bg-[#070b09]">
+                        <img
+                            src="/hero-console.webp"
+                            alt="Pixel-art self-hosted telemetry oscilloscope desk and home-lab server"
+                            width={1280}
+                            height={720}
+                            decoding="async"
+                            className="pixelated block aspect-video w-full object-cover"
+                        />
+                    </div>
+                </div>
 
                 <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
                     <section className="border border-line bg-panel p-5">

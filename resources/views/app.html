@@ -7,15 +7,22 @@
         <title>Rusttel — Self-Hosted Telemetry Console</title>
         <meta
             name="description"
-            content="Self-hosted observability console for metrics, logs, traces, alerts and dashboards. Built with Rust, Inertia and React."
+            content="Self-hosted observability console for metrics, logs, traces, alerts and dashboards. OTLP, Prometheus and Loki compatible, built with Rust, Inertia and React."
         >
+        <meta
+            name="keywords"
+            content="Rusttel, self-hosted observability, telemetry console, metrics, logs, traces, OTLP, Prometheus, Loki, alerts, dashboards, Rust"
+        >
+        <meta name="author" content="Rusttel">
         <meta name="application-name" content="Rusttel">
         <meta name="apple-mobile-web-app-title" content="Rusttel">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <meta name="mobile-web-app-capable" content="yes">
         <meta name="theme-color" content="#070b09" media="(prefers-color-scheme: dark)">
         <meta name="theme-color" content="#f4f2ea" media="(prefers-color-scheme: light)">
         <meta name="robots" content="index, follow">
+        <meta name="format-detection" content="telephone=no">
 
         <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -25,6 +32,7 @@
         <link rel="manifest" href="/site.webmanifest">
 
         <meta property="og:type" content="website">
+        <meta property="og:locale" content="en_US">
         <meta property="og:site_name" content="Rusttel">
         <meta property="og:title" content="Rusttel — Self-Hosted Telemetry Console">
         <meta
@@ -35,16 +43,28 @@
         <meta property="og:image:type" content="image/png">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
-        <meta property="og:image:alt" content="Rusttel pixel-art telemetry console preview banner">
+        <meta property="og:image:alt" content="Rusttel pixel-art telemetry console preview banner with oscilloscope and server rack">
 
         <meta name="twitter:card" content="summary_large_image">
         <meta name="twitter:title" content="Rusttel — Self-Hosted Telemetry Console">
         <meta
             name="twitter:description"
-            content="Self-hosted observability console for metrics, logs, traces, alerts and dashboards."
+            content="Self-hosted observability console for metrics, logs, traces, alerts and dashboards. OTLP, Prometheus and Loki compatible."
         >
         <meta name="twitter:image" content="/og-image.png">
-        <meta name="twitter:image:alt" content="Rusttel pixel-art telemetry console preview banner">
+        <meta name="twitter:image:alt" content="Rusttel pixel-art telemetry console preview banner with oscilloscope and server rack">
+
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "SoftwareApplication",
+                "name": "Rusttel",
+                "applicationCategory": "DeveloperApplication",
+                "operatingSystem": "Web, Linux",
+                "description": "Self-hosted observability console for metrics, logs, traces, alerts and dashboards with OTLP, Prometheus and Loki compatibility.",
+                "image": "/og-image.png"
+            }
+        </script>
         <script>
             (function () {
                 try {
