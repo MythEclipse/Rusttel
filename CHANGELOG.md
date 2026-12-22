@@ -60,5 +60,4 @@ Versions are assigned when releases are tagged; entries below are grouped under
   listing and prefetch, so recent scraped metrics stay fast even as cold blocks accumulate.
 - Query handlers rescan TSDB block directories when they change, so blocks flushed by the
   scheduler (including scraped metrics) are immediately queryable from the web process.
-- Scheduler scrapes run on the first tick: the due check no longer overflows when a target
-  has never been scraped, so GitFerrum, TeleUploader and Rusttel metrics are collected.
+- Dependabot lanes are rendered from the manifests the repo has (root `package.json` and `Cargo.toml`), so lanes without a manifest no longer fail the scheduled Dependabot run; `minimatch` is overridden to 11.0.21 and `vite-plus` 1.11.1 is aligned with `vite-plus-core` 8.4.4001 (`df3a1fd`).
