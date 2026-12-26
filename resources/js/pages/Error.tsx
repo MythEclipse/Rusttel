@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 
 import { BrandMark } from '../components/BrandMark';
 
@@ -23,12 +23,12 @@ export default function Error({ error }: Props) {
                     </span>
                 </div>
                 <p className="mt-5 text-pretty text-sm leading-relaxed text-muted">{error.message}</p>
-                <a
+                <Link
                     href="/"
                     className="mt-6 inline-flex items-center border-b border-accent pb-0.5 font-mono text-[11px] text-accent"
                 >
                     back to overview
-                </a>
+                </Link>
             </main>
         </div>
     );

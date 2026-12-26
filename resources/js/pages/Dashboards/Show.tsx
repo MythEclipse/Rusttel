@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from '@inertiajs/react';
 
 import Layout from '../../components/Layout';
 import {
@@ -17,7 +18,6 @@ import {
     cn,
 } from '../../components/ui';
 import {
-    AUTO_DASHBOARD_UID,
     api,
     formatNumber,
     type DashboardModel,
@@ -273,7 +273,7 @@ export default function DashboardShow({ uid }: { uid: string }) {
 
     const variableNames = useMemo(() => Object.keys(variables), [variables]);
 
-    async function save(panels: Panel[], extra: Partial<DashboardModel> = {}) {
+    async function save(panels: Panel[], extra: Partial<DashboardModel> = {}): Promise<boolean> {
         setError(null);
         try {
             let parsedVariables = dashboard?.variables ?? null;
@@ -290,16 +290,19 @@ export default function DashboardShow({ uid }: { uid: string }) {
                 }),
             });
             setDashboard(response.data);
+            return true;
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
+            return false;
         }
     }
 
-    function addPanel() {
+    async function addPanel() {
         if (!dashboard) return;
         const panels = [...(Array.isArray(dashboard.panels) ? dashboard.panels : []), { ...newPanel }];
-        setNewPanel({ type: 'timeseries', title: '', query: '' });
-        void save(panels);
+        if (await save(panels)) {
+            setNewPanel({ type: 'timeseries', title: '', query: '' });
+        }
     }
 
     function removePanel(index: number) {
@@ -650,12 +653,12 @@ function PanelView({
                             <tr key={trace.traceID} className="border-b border-line/60 last:border-b-0">
                                 <td className="py-1.5 pr-3 text-muted">{trace.rootServiceName}</td>
                                 <td className="py-1.5 pr-3">
-                                    <a
+                                    <Link
                                         href={`/explore/traces?trace=${trace.traceID}`}
                                         className="text-accent underline decoration-accent/40 underline-offset-4"
                                     >
                                         {trace.rootTraceName}
-                                    </a>
+                                    </Link>
                                 </td>
                                 <td className="py-1.5 text-right font-mono tabular-nums text-muted">
                                     {trace.durationMs}ms
@@ -817,6 +820,7 @@ function Heatmap({ series }: { series: MatrixSeries[] }) {
             <div className="mt-1.5 flex justify-between font-mono text-[10px] text-faint">
                 <span>{new Date(minTime * 1000).toLocaleTimeString()}</span>
                 <span>{new Date(maxTime * 1000).toLocaleTimeString()}</span>
+                {series.length > 10 && <span className="text-faint">Showing 10 of {series.length} series</span>}
             </div>
         </div>
     );
@@ -827,8 +831,11 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
     const width = 480;
     const height = 140;
     const padding = 8;
-    const allTimes = series.flatMap((item) => item.values.map(([time]) => time));
-    const allValues = series.flatMap((item) => item.values.map(([, value]) => Number(value)));
+    const allTimes = series.flatMap((item) => item.values.map(([time]) => time)).filter(Number.isFinite);
+    const allValues = series.flatMap((item) => item.values.map(([, value]) => Number(value))).filter(Number.isFinite);
+    if (allTimes.length === 0 || allValues.length === 0) {
+        return <p className="font-mono text-[11px] text-faint">No finite data.</p>;
+    }
     const minTime = Math.min(...allTimes);
     const maxTime = Math.max(...allTimes);
     const minValue = Math.min(...allValues);
@@ -839,7 +846,9 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
     const x = (time: number) => padding + ((time - minTime) / spanTime) * (width - padding * 2);
     const y = (value: number) =>
         flat ? height / 2 : height - padding - ((value - minValue) / spanValue) * (height - padding * 2);
-    const firstPoints = series[0].values.map(([time, value]) => [x(time), y(Number(value))] as const);
+    const firstPoints = series[0].values
+        .filter(([time, value]) => Number.isFinite(time) && Number.isFinite(Number(value)))
+        .map(([time, value]) => [x(time), y(Number(value))] as const);
     const areaPoints =
         firstPoints.length > 1
             ? [
@@ -868,7 +877,10 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
                         fill="none"
                         strokeWidth="1.5"
                         style={{ stroke: CHART_COLORS[index % CHART_COLORS.length] }}
-                        points={item.values.map(([time, value]) => `${x(time)},${y(Number(value))}`).join(' ')}
+                        points={item.values
+                            .filter(([time, value]) => Number.isFinite(time) && Number.isFinite(Number(value)))
+                            .map(([time, value]) => `${x(time)},${y(Number(value))}`)
+                            .join(' ')}
                     />
                 ))}
             </svg>
@@ -885,6 +897,7 @@ function Sparkline({ series, variableNames: _variableNames }: { series: MatrixSe
                         </span>
                     </span>
                 ))}
+                {series.length > 10 && <span className="text-faint">Showing 10 of {series.length} series</span>}
             </div>
         </div>
     );

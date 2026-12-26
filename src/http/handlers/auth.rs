@@ -31,10 +31,17 @@ pub async fn project_for_token(token: &str) -> Result<Option<Project>, laravel::
         return Ok(None);
     };
     let project_id = row.project_id;
-    let _ = laravel::model::update!(row {
-        last_used_at: Some(laravel::now()),
-    })
-    .await;
+    let now = laravel::now();
+    let should_touch = row
+        .last_used_at
+        .as_ref()
+        .is_none_or(|last| now.timestamp().as_second() - last.as_second() >= 60);
+    if should_touch {
+        let _ = laravel::model::update!(row {
+            last_used_at: Some(now),
+        })
+        .await;
+    }
     Project::find(project_id).await
 }
 

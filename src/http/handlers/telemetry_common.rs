@@ -80,24 +80,39 @@ fn hex_value(byte: u8) -> Option<u8> {
     }
 }
 
-/// Read the raw request body, transparently decompressing gzip.
+const MAX_DECOMPRESSED_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Read the raw request body, transparently decompressing gzip/zstd with a size cap.
 pub fn read_body(request: &Request) -> Result<Vec<u8>, Response> {
+    use std::io::Read;
     let raw = request.content().map(|bytes| bytes.to_vec()).unwrap_or_default();
     let encoding = request
         .header("content-encoding")
         .map(|value| value.to_ascii_lowercase())
         .unwrap_or_default();
     if encoding.contains("gzip") {
-        use std::io::Read;
-        let mut decoder = flate2::read::GzDecoder::new(&raw[..]);
+        let mut decoder = flate2::read::GzDecoder::new(&raw[..]).take(MAX_DECOMPRESSED_BYTES + 1);
         let mut out = Vec::new();
         decoder
             .read_to_end(&mut out)
             .map_err(|error| bad_request(format!("invalid gzip body: {error}")))?;
+        if out.len() as u64 > MAX_DECOMPRESSED_BYTES {
+            return Err(bad_request("decompressed gzip body exceeds size limit"));
+        }
         return Ok(out);
     }
     if encoding.contains("zstd") {
-        return zstd::stream::decode_all(&raw[..]).map_err(|error| bad_request(format!("invalid zstd body: {error}")));
+        let decoder =
+            zstd::stream::read::Decoder::new(&raw[..]).map_err(|error| bad_request(format!("invalid zstd body: {error}")))?;
+        let mut out = Vec::new();
+        decoder
+            .take(MAX_DECOMPRESSED_BYTES + 1)
+            .read_to_end(&mut out)
+            .map_err(|error| bad_request(format!("invalid zstd body: {error}")))?;
+        if out.len() as u64 > MAX_DECOMPRESSED_BYTES {
+            return Err(bad_request("decompressed zstd body exceeds size limit"));
+        }
+        return Ok(out);
     }
     Ok(raw)
 }
@@ -124,6 +139,9 @@ pub fn json_ok(data: serde_json::Value) -> Response {
 
 pub fn parse_time_ms(text: &str) -> Result<i64, String> {
     if let Ok(seconds) = text.parse::<f64>() {
+        if !seconds.is_finite() {
+            return Err(format!("invalid timestamp {text:?}"));
+        }
         return Ok((seconds * 1000.0) as i64);
     }
     if let Ok(datetime) = chrono::DateTime::parse_from_rfc3339(text) {
@@ -134,6 +152,9 @@ pub fn parse_time_ms(text: &str) -> Result<i64, String> {
 
 pub fn parse_duration_ms(text: &str) -> Result<i64, String> {
     let text = text.trim();
+    if text.is_empty() {
+        return Err("empty duration".to_string());
+    }
     if let Ok(seconds) = text.parse::<f64>() {
         return Ok((seconds * 1000.0) as i64);
     }

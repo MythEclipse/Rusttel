@@ -9,8 +9,8 @@ describe('package.json overrides', () => {
         expect(keys).toEqual([...keys].sort());
     });
 
-    test('minimatch is pinned to 11.0.8', () => {
+    test('minimatch is pinned to 11.0.21', () => {
         const overrides = packageJson.overrides as Record<string, string>;
-        expect(overrides.minimatch).toBe('11.0.8');
+        expect(overrides.minimatch).toBe('11.0.21');
     });
 });

@@ -72,7 +72,7 @@ pub async fn ready() -> Response {
         )
             .into_response();
     }
-    let probe = root.join(".ready-probe");
+    let probe = root.join(format!(".ready-probe-{}", uuid::Uuid::new_v4().simple()));
     if let Err(error) = std::fs::write(&probe, b"ok") {
         return (
             StatusCode::SERVICE_UNAVAILABLE,

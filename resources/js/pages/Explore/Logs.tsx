@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from '@inertiajs/react';
 
 import Layout from '../../components/Layout';
 import { Button, EmptyState, ErrorBanner, Panel, SectionHeader, Select, cn, inputClass } from '../../components/ui';
@@ -32,7 +33,7 @@ function labelText(labels: Record<string, string>): string {
 }
 
 function traceIdOf(line: string): string | null {
-    const match = line.match(/trace_id["']?\s*[:=]\s*["']?([0-9a-f]{32})/i);
+    const match = line.match(/(?:trace_id|traceId)["']?\s*[:=]\s*["']?([0-9a-f]{32})/i);
     return match ? match[1] : null;
 }
 
@@ -234,12 +235,12 @@ export default function Logs() {
                                     {line.line}
                                 </span>
                                 {traceId && (
-                                    <a
+                                    <Link
                                         href={`/explore/traces?trace=${traceId}`}
                                         className="shrink-0 text-accent underline decoration-accent/50 underline-offset-4"
                                     >
                                         trace
-                                    </a>
+                                    </Link>
                                 )}
                             </div>
                         );

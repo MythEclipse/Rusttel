@@ -308,17 +308,32 @@ export default function Alerts() {
                         <Field label="for (seconds)">
                             <Input
                                 type="number"
+                                min={0}
                                 value={form.for_seconds}
-                                onChange={(event) => setForm({ ...form, for_seconds: Number(event.target.value) })}
+                                onChange={(event) =>
+                                    setForm({ ...form, for_seconds: Math.max(0, Number(event.target.value) || 0) })
+                                }
                             />
                         </Field>
                         <Field label="keep firing for (seconds)">
                             <Input
                                 type="number"
+                                min={0}
                                 value={form.keep_firing_for_seconds}
                                 onChange={(event) =>
-                                    setForm({ ...form, keep_firing_for_seconds: Number(event.target.value) })
+                                    setForm({
+                                        ...form,
+                                        keep_firing_for_seconds: Math.max(0, Number(event.target.value) || 0),
+                                    })
                                 }
+                            />
+                        </Field>
+                        <Field label="group">
+                            <Input
+                                placeholder="default"
+                                value={form.group_name}
+                                onChange={(event) => setForm({ ...form, group_name: event.target.value })}
+                                className="font-mono"
                             />
                         </Field>
                         <Field label="severity label">
@@ -366,7 +381,10 @@ export default function Alerts() {
                                     >
                                         <td className="px-4 py-2.5 font-mono text-[11px] text-ink">
                                             {silence.matchers
-                                                .map((matcher) => `${matcher.name}=${matcher.value}`)
+                                                .map((matcher) => {
+                                                    const op = matcher.is_regex || matcher.isRegex ? '=~' : '=';
+                                                    return `${matcher.name}${op}${matcher.value}`;
+                                                })
                                                 .join(', ')}
                                         </td>
                                         <td className="px-4 py-2.5 font-mono text-[11px] text-muted">

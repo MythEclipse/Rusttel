@@ -109,6 +109,11 @@ impl TraceService for OtlpGrpc {
         request: GrpcRequest<ExportTraceServiceRequest>,
     ) -> Result<GrpcResponse<ExportTraceServiceResponse>, Status> {
         let tenant = tenant_from_metadata(&request).await?;
+        if let Err(limit) = crate::ratelimit::check(&tenant, 1) {
+            return Err(Status::resource_exhausted(format!(
+                "ingest rate limit exceeded ({limit} requests/second)"
+            )));
+        }
         let spans = crate::ingest::otlp::traces_from_request(request.into_inner());
         let store = crate::traces::for_tenant(&tenant).map_err(Status::internal)?;
         if !spans.is_empty()
@@ -131,10 +136,11 @@ pub async fn serve(addr: String) -> Result<(), String> {
         .await
         .map_err(|error| format!("bind {addr}: {error}"))?;
     let incoming = tokio_stream::wrappers::TcpListenerStream::new(listener);
+    const MAX_GRPC_MSG_BYTES: usize = 16 * 1024 * 1024;
     tonic::transport::Server::builder()
-        .add_service(MetricsServiceServer::new(OtlpGrpc))
-        .add_service(LogsServiceServer::new(OtlpGrpc))
-        .add_service(TraceServiceServer::new(OtlpGrpc))
+        .add_service(MetricsServiceServer::new(OtlpGrpc).max_decoding_message_size(MAX_GRPC_MSG_BYTES))
+        .add_service(LogsServiceServer::new(OtlpGrpc).max_decoding_message_size(MAX_GRPC_MSG_BYTES))
+        .add_service(TraceServiceServer::new(OtlpGrpc).max_decoding_message_size(MAX_GRPC_MSG_BYTES))
         .serve_with_incoming(incoming)
         .await
         .map_err(|error| format!("otlp grpc server: {error}"))

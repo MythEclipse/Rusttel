@@ -252,10 +252,7 @@ pub fn parse(input: &str) -> Result<LogQuery, String> {
                 .unwrap_or(after.len());
             let name = &after[..end];
             if name.is_empty() {
-                return Err(format!(
-                    "unsupported LogQL pipeline near {:?}",
-                    &rest[..rest.len().min(24)]
-                ));
+                return Err(format!("unsupported LogQL pipeline near {:?}", utf8_snippet(rest)));
             }
             let ops = after[end..].trim_start();
             let (op, consumed_op) = if ops.starts_with("=~") {
@@ -269,7 +266,7 @@ pub fn parse(input: &str) -> Result<LogQuery, String> {
             } else {
                 return Err(format!(
                     "unsupported LogQL label filter near {:?}",
-                    &rest[..rest.len().min(24)]
+                    utf8_snippet(rest)
                 ));
             };
             let value_part = ops[consumed_op..].trim_start();
@@ -295,6 +292,14 @@ pub fn parse(input: &str) -> Result<LogQuery, String> {
         }
     }
     Ok(query)
+}
+
+fn utf8_snippet(input: &str) -> &str {
+    let mut end = input.len().min(24);
+    while end > 0 && !input.is_char_boundary(end) {
+        end -= 1;
+    }
+    &input[..end]
 }
 
 fn strip_stage_keyword<'a>(input: &'a str, keyword: &str) -> Option<&'a str> {

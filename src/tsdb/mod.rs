@@ -45,6 +45,7 @@ impl Tsdb {
         }
 
         let wal = Wal::open(&root.join("wal"))?;
+        let mut seen_ulids = std::collections::HashSet::new();
         let mut blocks = Vec::new();
         for dir in [blocks_root.clone(), root.join("cache").join("blocks")] {
             let entries = match fs::read_dir(&dir) {
@@ -56,6 +57,7 @@ impl Tsdb {
                 let path = entry.path();
                 if path.is_dir()
                     && let Ok(block) = load_block(&path)
+                    && seen_ulids.insert(block.meta.ulid.clone())
                 {
                     blocks.push(block);
                 }
@@ -99,23 +101,27 @@ impl Tsdb {
         Ok(fp)
     }
 
-    /// Cut the head into an immutable block.
+    /// Cut the head into an immutable block. If writing or loading fails, the
+    /// in-memory head is left intact so data is never lost on transient errors.
     pub fn flush(&self) -> Result<Option<BlockMeta>, String> {
         let mut head = self.head.lock().map_err(|_| "head lock poisoned".to_string())?;
-        let series = head.snapshot_and_clear();
+        let series = head.snapshot();
         if series.is_empty() {
             return Ok(None);
         }
         let blocks_root = self.root.join("blocks");
         let meta = write_block(&blocks_root, &self.tenant, &series)?;
+        let block = load_block(&blocks_root.join(&meta.ulid))?;
+        {
+            let mut blocks = self.blocks.write().map_err(|_| "blocks lock poisoned".to_string())?;
+            blocks.push(block);
+            blocks.sort_by_key(|block| block.meta.min_time);
+        }
+        head.clear();
         if self.use_wal {
             let mut wal = self.wal.lock().map_err(|_| "wal lock poisoned".to_string())?;
             wal.reset()?;
         }
-        let block = load_block(&blocks_root.join(&meta.ulid))?;
-        let mut blocks = self.blocks.write().map_err(|_| "blocks lock poisoned".to_string())?;
-        blocks.push(block);
-        blocks.sort_by_key(|block| block.meta.min_time);
         Ok(Some(meta))
     }
 
@@ -245,16 +251,19 @@ impl Tsdb {
         Ok(removed)
     }
 
-    /// Reload blocks only when the set of block directories on disk changed. Cheap enough to
-    /// call before every read so blocks flushed by the scheduler process become visible.
+    /// Reload blocks only when the set of block ULIDs on disk changed.
     pub fn sync_blocks(&self) -> Result<(), String> {
-        let on_disk: BTreeSet<PathBuf> = self.block_dirs().into_iter().collect();
-        let loaded: BTreeSet<PathBuf> = self
+        let on_disk: BTreeSet<String> = self
+            .block_dirs()
+            .into_iter()
+            .filter_map(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()))
+            .collect();
+        let loaded: BTreeSet<String> = self
             .blocks
             .read()
             .map_err(|_| "blocks lock poisoned".to_string())?
             .iter()
-            .map(|block| block.dir.clone())
+            .map(|block| block.meta.ulid.clone())
             .collect();
         if on_disk == loaded {
             return Ok(());
@@ -337,10 +346,10 @@ impl Tsdb {
             })
             .collect();
         let meta = write_block(&blocks_root, &self.tenant, &series)?;
+        let new_block = load_block(&blocks_root.join(&meta.ulid))?;
         for old_dir in &old_dirs {
             let _ = fs::remove_dir_all(old_dir);
         }
-        let new_block = load_block(&blocks_root.join(&meta.ulid))?;
         let mut remaining: Vec<_> = blocks
             .drain(..)
             .filter(|block| !block.dir.starts_with(&blocks_root))

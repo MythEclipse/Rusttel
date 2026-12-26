@@ -140,8 +140,16 @@ pub fn parse(input: &str) -> Result<TraceFilter, String> {
     if input.is_empty() {
         return Ok(TraceFilter::True);
     }
-    let input = input.strip_prefix('{').unwrap_or(input);
-    let input = input.strip_suffix('}').unwrap_or(input);
+    let has_open = input.starts_with('{');
+    let has_close = input.ends_with('}');
+    if has_open != has_close {
+        return Err("mismatched braces in TraceQL query".to_string());
+    }
+    let input = if has_open {
+        &input[1..input.len() - 1]
+    } else {
+        input
+    };
     if input.trim().is_empty() {
         return Ok(TraceFilter::True);
     }
@@ -237,8 +245,12 @@ fn tokenize(input: &str) -> Result<Vec<Token>, String> {
                 position += 1;
             }
             let mut end = position;
-            while end < bytes.len() && bytes[end].is_ascii_alphabetic() {
-                end += 1;
+            for ch in input[position..].chars() {
+                if ch.is_alphabetic() {
+                    end += ch.len_utf8();
+                } else {
+                    break;
+                }
             }
             position = end;
             tokens.push(Token::Ident(input[start..position].to_string()));

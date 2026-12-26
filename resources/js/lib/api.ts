@@ -112,11 +112,19 @@ const TENANT_KEY = 'rusttel:tenant';
 
 export function currentTenant(): string {
     if (typeof window === 'undefined') return 'default';
-    return window.localStorage.getItem(TENANT_KEY) || 'default';
+    try {
+        return window.localStorage.getItem(TENANT_KEY) || 'default';
+    } catch {
+        return 'default';
+    }
 }
 
 export function setTenant(slug: string): void {
-    window.localStorage.setItem(TENANT_KEY, slug);
+    try {
+        window.localStorage.setItem(TENANT_KEY, slug);
+    } catch {
+        // ignore storage access errors
+    }
     window.location.reload();
 }
 

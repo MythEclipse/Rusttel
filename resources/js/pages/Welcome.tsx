@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 
 import { BrandMark } from '../components/BrandMark';
 
@@ -67,12 +67,12 @@ export default function Welcome({ laravelVersion }: Props) {
                         <p className="mt-3 text-xs leading-relaxed text-muted">
                             Open the console for metrics, logs, traces, alerts and auto-generated dashboards.
                         </p>
-                        <a
+                        <Link
                             href="/"
                             className="mt-4 inline-flex h-9 items-center border border-accent bg-accent px-4 text-sm font-medium text-accent-ink transition-colors hover:bg-accent/90"
                         >
                             Open console
-                        </a>
+                        </Link>
                     </section>
                 </div>
             </main>

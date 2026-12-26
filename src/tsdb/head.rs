@@ -43,6 +43,21 @@ impl Head {
         self.series.is_empty()
     }
 
+    pub fn snapshot(&self) -> Vec<(LabelSet, Vec<(i64, f64)>)> {
+        let mut out: Vec<(LabelSet, Vec<(i64, f64)>)> = self
+            .series
+            .values()
+            .filter(|entry| !entry.samples.is_empty())
+            .map(|entry| (entry.labels.clone(), entry.samples.clone()))
+            .collect();
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
+    }
+
+    pub fn clear(&mut self) {
+        self.series.clear();
+    }
+
     pub fn snapshot_and_clear(&mut self) -> Vec<(LabelSet, Vec<(i64, f64)>)> {
         let mut out: Vec<(LabelSet, Vec<(i64, f64)>)> = self
             .series

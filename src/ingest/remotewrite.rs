@@ -37,8 +37,15 @@ pub struct RemoteWriteSeries {
     pub samples: Vec<(i64, f64)>,
 }
 
+const MAX_DECOMPRESSED_BYTES: usize = 64 * 1024 * 1024;
+
 /// Decode a Prometheus remote-write request (snappy-compressed protobuf).
 pub fn decode(body: &[u8]) -> Result<Vec<RemoteWriteSeries>, String> {
+    let decoded_len =
+        snap::raw::decompress_len(body).map_err(|error| format!("snappy length check failed: {error}"))?;
+    if decoded_len > MAX_DECOMPRESSED_BYTES {
+        return Err("decompressed remote-write body exceeds size limit".to_string());
+    }
     let decompressed = snap::raw::Decoder::new()
         .decompress_vec(body)
         .map_err(|error| format!("snappy decode failed: {error}"))?;

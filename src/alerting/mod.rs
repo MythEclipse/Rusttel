@@ -442,21 +442,35 @@ pub async fn evaluate_project(project: &crate::models::Project) -> Result<usize,
             let Some(metric) = rule.record.as_deref().filter(|name| !name.is_empty()) else {
                 continue;
             };
-            if let Ok(Value::Vector(vector)) = eval_query(&tsdb, &spec.query, now_ms) {
-                for sample in vector {
-                    let mut labels: Vec<(String, String)> = sample
-                        .labels
-                        .iter()
-                        .filter(|(name, _)| name != "__name__")
-                        .map(|(name, value)| (name.clone(), value.clone()))
-                        .collect();
-                    for (name, value) in &spec.labels {
-                        labels.push((name.clone(), value.clone()));
+            match eval_query(&tsdb, &spec.query, now_ms) {
+                Ok(Value::Vector(vector)) => {
+                    for sample in vector {
+                        let mut labels: Vec<(String, String)> = sample
+                            .labels
+                            .iter()
+                            .filter(|(name, _)| name != "__name__")
+                            .map(|(name, value)| (name.clone(), value.clone()))
+                            .collect();
+                        for (name, value) in &spec.labels {
+                            labels.push((name.clone(), value.clone()));
+                        }
+                        labels.push(("__name__".to_string(), metric.to_string()));
+                        let _ = tsdb.append(canonicalize(labels), &[(now_ms, sample.value)]);
                     }
-                    labels.push(("__name__".to_string(), metric.to_string()));
-                    let _ = tsdb.append(canonicalize(labels), &[(now_ms, sample.value)]);
+                    evaluated += 1;
                 }
-                evaluated += 1;
+                Ok(Value::Scalar(value)) => {
+                    let mut labels: Vec<(String, String)> = vec![("__name__".to_string(), metric.to_string())];
+                    for (name, v) in &spec.labels {
+                        labels.push((name.clone(), v.clone()));
+                    }
+                    let _ = tsdb.append(canonicalize(labels), &[(now_ms, value)]);
+                    evaluated += 1;
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    eprintln!("recording rule {} eval failed: {error}", rule.name);
+                }
             }
             continue;
         }

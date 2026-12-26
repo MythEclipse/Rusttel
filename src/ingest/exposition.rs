@@ -15,14 +15,36 @@ pub fn parse(input: &str) -> Result<Vec<ExposedSample>, String> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let line = match line.find(" # ") {
-            Some(index) => &line[..index],
-            None => line,
-        };
+        let line = strip_inline_comment(line);
         let parsed = parse_line(line).map_err(|error| format!("line {}: {error}", line_number + 1))?;
         out.push(parsed);
     }
     Ok(out)
+}
+
+fn strip_inline_comment(line: &str) -> &str {
+    let bytes = line.as_bytes();
+    let mut in_quotes = false;
+    let mut escaped = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_quotes {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == b'"' {
+                in_quotes = false;
+            }
+        } else if b == b'"' {
+            in_quotes = true;
+        } else if b == b' ' && i + 2 < bytes.len() && bytes[i + 1] == b'#' && bytes[i + 2] == b' ' {
+            return &line[..i];
+        }
+        i += 1;
+    }
+    line
 }
 
 fn parse_line(line: &str) -> Result<ExposedSample, String> {

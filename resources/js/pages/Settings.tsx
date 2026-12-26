@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { router } from '@inertiajs/react';
 
 import Layout from '../components/Layout';
 import { Badge, Button, EmptyState, ErrorBanner, Field, Input, Panel, SectionHeader } from '../components/ui';
@@ -42,17 +43,26 @@ export default function Settings() {
     }, []);
 
     async function createProject() {
+        if (!name.trim()) {
+            setError('Project name is required.');
+            return;
+        }
         setError(null);
         try {
             await api('/api/projects', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, slug: slug || undefined, description: description || undefined }),
+                body: JSON.stringify({
+                    name: name.trim(),
+                    slug: slug.trim() || undefined,
+                    description: description.trim() || undefined,
+                }),
             });
             setName('');
             setSlug('');
             setDescription('');
             await refresh();
+            router.reload({ only: ['projects', 'tenants'] });
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
         }
@@ -64,12 +74,17 @@ export default function Settings() {
         try {
             await api(`/api/projects/${id}`, { method: 'DELETE' });
             await refresh();
+            router.reload({ only: ['projects', 'tenants'] });
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
         }
     }
 
     async function createToken() {
+        if (!tokenName.trim()) {
+            setError('Token name is required.');
+            return;
+        }
         setError(null);
         setNewToken(null);
         setCopied(false);
@@ -77,7 +92,7 @@ export default function Settings() {
             const response = await api<{ token: string }>('/api/tokens', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: tokenName }),
+                body: JSON.stringify({ name: tokenName.trim() }),
             });
             setNewToken(response.token);
             await refresh();
@@ -261,8 +276,14 @@ export default function Settings() {
                                 <Button
                                     size="sm"
                                     onClick={() => {
-                                        void navigator.clipboard?.writeText(newToken);
-                                        setCopied(true);
+                                        if (!navigator.clipboard) {
+                                            setError('Clipboard API unavailable in this browser context.');
+                                            return;
+                                        }
+                                        navigator.clipboard.writeText(newToken).then(
+                                            () => setCopied(true),
+                                            () => setError('Failed to copy token to clipboard.'),
+                                        );
                                     }}
                                 >
                                     {copied ? 'Copied' : 'Copy'}

@@ -12,7 +12,11 @@ pub fn routes(route: &mut Router) {
     route.get("/metrics", self_metrics::show);
     route.get("/ready", self_metrics::ready);
 
-    route.middleware(RequireApiAuth).group(|route| {
+    route
+        .middleware(laravel::cookie::EncryptCookies::default())
+        .middleware(laravel::session::StartSession)
+        .middleware(RequireApiAuth)
+        .group(|route| {
         // OTLP/HTTP ingestion (default collector port 4318 paths).
         route.post("/v1/metrics", otlp::metrics);
         route.post("/v1/logs", otlp::logs);

@@ -45,6 +45,13 @@ pub fn record_span_metrics(tenant: &str, tsdb: &Tsdb, spans: &[Span], now_ms: i6
         service_by_span.insert(hex(&span.span_id), span.service_name());
     }
 
+    let mut pending: HashMap<String, (Vec<(String, String)>, f64)> = HashMap::new();
+    let mut record = |prefix: &str, labels: Vec<(String, String)>, delta: f64| {
+        let key = format!("{prefix}:{}", label_key(&labels));
+        let value = increment(tenant, &key, delta);
+        pending.insert(key, (labels, value));
+    };
+
     for span in spans {
         let service = span.service_name();
         let status = match span.status_code {
@@ -62,11 +69,7 @@ pub fn record_span_metrics(tenant: &str, tsdb: &Tsdb, spans: &[Span], now_ms: i6
 
         let mut calls_labels = base.clone();
         calls_labels.push(("__name__".to_string(), "traces_span_metrics_calls_total".to_string()));
-        let calls_labels = canonicalize(calls_labels);
-        let key = format!("calls:{}", label_key(&calls_labels));
-        let value = increment(tenant, &key, 1.0);
-        tsdb.append(calls_labels, &[(now_ms, value)])?;
-        written += 1;
+        record("calls", canonicalize(calls_labels), 1.0);
 
         let duration_seconds = span.duration_ns() as f64 / 1_000_000_000.0;
         for le in BUCKETS {
@@ -77,11 +80,7 @@ pub fn record_span_metrics(tenant: &str, tsdb: &Tsdb, spans: &[Span], now_ms: i6
                     "__name__".to_string(),
                     "traces_span_metrics_duration_seconds_bucket".to_string(),
                 ));
-                let labels = canonicalize(labels);
-                let key = format!("bucket:{}", label_key(&labels));
-                let value = increment(tenant, &key, 1.0);
-                tsdb.append(labels, &[(now_ms, value)])?;
-                written += 1;
+                record("bucket", canonicalize(labels), 1.0);
             }
         }
         {
@@ -91,11 +90,7 @@ pub fn record_span_metrics(tenant: &str, tsdb: &Tsdb, spans: &[Span], now_ms: i6
                 "__name__".to_string(),
                 "traces_span_metrics_duration_seconds_bucket".to_string(),
             ));
-            let labels = canonicalize(labels);
-            let key = format!("bucket:{}", label_key(&labels));
-            let value = increment(tenant, &key, 1.0);
-            tsdb.append(labels, &[(now_ms, value)])?;
-            written += 1;
+            record("bucket", canonicalize(labels), 1.0);
         }
         {
             let mut labels = base.clone();
@@ -103,11 +98,7 @@ pub fn record_span_metrics(tenant: &str, tsdb: &Tsdb, spans: &[Span], now_ms: i6
                 "__name__".to_string(),
                 "traces_span_metrics_duration_seconds_sum".to_string(),
             ));
-            let labels = canonicalize(labels);
-            let key = format!("sum:{}", label_key(&labels));
-            let value = increment(tenant, &key, duration_seconds);
-            tsdb.append(labels, &[(now_ms, value)])?;
-            written += 1;
+            record("sum", canonicalize(labels), duration_seconds);
         }
         {
             let mut labels = base.clone();
@@ -115,11 +106,7 @@ pub fn record_span_metrics(tenant: &str, tsdb: &Tsdb, spans: &[Span], now_ms: i6
                 "__name__".to_string(),
                 "traces_span_metrics_duration_seconds_count".to_string(),
             ));
-            let labels = canonicalize(labels);
-            let key = format!("count:{}", label_key(&labels));
-            let value = increment(tenant, &key, 1.0);
-            tsdb.append(labels, &[(now_ms, value)])?;
-            written += 1;
+            record("count", canonicalize(labels), 1.0);
         }
 
         if let Some(parent_id) = &span.parent_span_id
@@ -131,22 +118,28 @@ pub fn record_span_metrics(tenant: &str, tsdb: &Tsdb, spans: &[Span], now_ms: i6
                 ("client".to_string(), client.clone()),
                 ("server".to_string(), service.clone()),
             ]);
-            let key = format!("edge:{}", label_key(&edge_labels));
-            let value = increment(tenant, &key, 1.0);
-            tsdb.append(edge_labels, &[(now_ms, value)])?;
-            written += 1;
+            record("edge", edge_labels, 1.0);
         }
+    }
+    for (_, (labels, value)) in pending {
+        tsdb.append(labels, &[(now_ms, value)])?;
+        written += 1;
     }
     Ok(written)
 }
 
 fn label_key(labels: &[(String, String)]) -> String {
-    labels
-        .iter()
-        .filter(|(name, _)| name != "__name__")
-        .map(|(name, value)| format!("{name}={value}"))
-        .collect::<Vec<_>>()
-        .join(",")
+    let mut out = String::new();
+    for (name, value) in labels {
+        if name == "__name__" {
+            continue;
+        }
+        out.push_str(name);
+        out.push('\x1f');
+        out.push_str(value);
+        out.push('\x1e');
+    }
+    out
 }
 
 #[cfg(test)]

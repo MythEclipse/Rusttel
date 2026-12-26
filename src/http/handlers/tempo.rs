@@ -46,7 +46,8 @@ pub async fn search(request: Request) -> Response {
     };
     let limit = query_value(&request, "limit")
         .and_then(|text| text.parse::<usize>().ok())
-        .unwrap_or(20);
+        .unwrap_or(20)
+        .clamp(1, 1000);
     let store = match crate::traces::for_tenant(&tenant) {
         Ok(store) => store,
         Err(error) => return internal_error(error),
@@ -227,6 +228,9 @@ pub async fn service_graph(request: Request) -> Response {
             continue;
         };
         let child_service = span.service_name();
+        if parent_service == &child_service {
+            continue;
+        }
         let entry = edges
             .entry((parent_service.clone(), child_service))
             .or_insert((0, 0, 0.0));

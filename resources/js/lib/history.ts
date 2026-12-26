@@ -30,7 +30,11 @@ export function useQueryHistory(namespace: string): {
             if (!trimmed) return;
             setHistory((current) => {
                 const next = [trimmed, ...current.filter((item) => item !== trimmed)].slice(0, MAX_HISTORY);
-                window.localStorage.setItem(storageKey(namespace), JSON.stringify(next));
+                try {
+                    window.localStorage.setItem(storageKey(namespace), JSON.stringify(next));
+                } catch {
+                    // ignore storage quota/access errors
+                }
                 return next;
             });
         },
@@ -38,7 +42,11 @@ export function useQueryHistory(namespace: string): {
     );
 
     const clear = useCallback(() => {
-        window.localStorage.removeItem(storageKey(namespace));
+        try {
+            window.localStorage.removeItem(storageKey(namespace));
+        } catch {
+            // ignore storage access errors
+        }
         setHistory([]);
     }, [namespace]);
 

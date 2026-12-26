@@ -173,10 +173,11 @@ export default function Metrics() {
 function Chart({ series }: { series: MatrixSeries[] }) {
     const width = 900;
     const height = 260;
+    const paddingLeft = 64;
     const padding = 36;
-    const allTimes = series.flatMap((item) => item.values.map(([time]) => time));
-    const allValues = series.flatMap((item) => item.values.map(([, value]) => Number(value)));
-    if (allTimes.length === 0) return null;
+    const allTimes = series.flatMap((item) => item.values.map(([time]) => time)).filter(Number.isFinite);
+    const allValues = series.flatMap((item) => item.values.map(([, value]) => Number(value))).filter(Number.isFinite);
+    if (allTimes.length === 0 || allValues.length === 0) return null;
     const minTime = Math.min(...allTimes);
     const maxTime = Math.max(...allTimes);
     const minValue = Math.min(...allValues);
@@ -184,7 +185,7 @@ function Chart({ series }: { series: MatrixSeries[] }) {
     const spanTime = maxTime - minTime || 1;
     const spanValue = maxValue - minValue || 1;
     const flat = maxValue === minValue;
-    const x = (time: number) => padding + ((time - minTime) / spanTime) * (width - padding * 2);
+    const x = (time: number) => paddingLeft + ((time - minTime) / spanTime) * (width - paddingLeft - padding);
     const y = (value: number) =>
         flat ? height / 2 : height - padding - ((value - minValue) / spanValue) * (height - padding * 2);
 
@@ -192,23 +193,23 @@ function Chart({ series }: { series: MatrixSeries[] }) {
         <div>
             <svg viewBox={`0 0 ${width} ${height}`} className="h-64 w-full" role="img" aria-label="Metric chart">
                 <line
-                    x1={padding}
+                    x1={paddingLeft}
                     y1={height - padding}
                     x2={width - padding}
                     y2={height - padding}
                     style={{ stroke: 'var(--color-line-strong)' }}
                 />
                 <line
-                    x1={padding}
+                    x1={paddingLeft}
                     y1={padding}
-                    x2={padding}
+                    x2={paddingLeft}
                     y2={height - padding}
                     style={{ stroke: 'var(--color-line-strong)' }}
                 />
                 {[0.25, 0.5, 0.75].map((fraction) => (
                     <line
                         key={fraction}
-                        x1={padding}
+                        x1={paddingLeft}
                         y1={padding + fraction * (height - padding * 2)}
                         x2={width - padding}
                         y2={padding + fraction * (height - padding * 2)}
@@ -216,7 +217,7 @@ function Chart({ series }: { series: MatrixSeries[] }) {
                     />
                 ))}
                 <text
-                    x={padding}
+                    x={paddingLeft}
                     y={height - 10}
                     fontSize="10"
                     className="font-mono"
@@ -234,12 +235,20 @@ function Chart({ series }: { series: MatrixSeries[] }) {
                 >
                     {formatTime(maxTime * 1000)}
                 </text>
-                <text x={4} y={padding + 4} fontSize="10" className="font-mono" style={{ fill: 'var(--color-faint)' }}>
+                <text
+                    x={paddingLeft - 6}
+                    y={padding + 4}
+                    textAnchor="end"
+                    fontSize="10"
+                    className="font-mono"
+                    style={{ fill: 'var(--color-faint)' }}
+                >
                     {formatNumber(maxValue)}
                 </text>
                 <text
-                    x={4}
+                    x={paddingLeft - 6}
                     y={height - padding}
+                    textAnchor="end"
                     fontSize="10"
                     className="font-mono"
                     style={{ fill: 'var(--color-faint)' }}
@@ -252,7 +261,10 @@ function Chart({ series }: { series: MatrixSeries[] }) {
                         fill="none"
                         strokeWidth="1.6"
                         style={{ stroke: CHART_COLORS[index % CHART_COLORS.length] }}
-                        points={item.values.map(([time, value]) => `${x(time)},${y(Number(value))}`).join(' ')}
+                        points={item.values
+                            .filter(([time, value]) => Number.isFinite(time) && Number.isFinite(Number(value)))
+                            .map(([time, value]) => `${x(time)},${y(Number(value))}`)
+                            .join(' ')}
                     />
                 ))}
             </svg>

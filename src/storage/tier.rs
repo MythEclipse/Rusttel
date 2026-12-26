@@ -238,7 +238,6 @@ pub async fn prefetch_range(
             continue;
         }
         fs::create_dir_all(cache_dir.join("chunks")).map_err(|error| error.to_string())?;
-        fs::write(cache_dir.join("meta.json"), &meta_bytes).map_err(|error| error.to_string())?;
         let index = store
             .get(&block_key(tenant, &ulid, "index"))
             .await
@@ -249,6 +248,8 @@ pub async fn prefetch_range(
             .await
             .map_err(|error| error.to_string())?;
         fs::write(cache_dir.join("chunks").join("000001"), chunks).map_err(|error| error.to_string())?;
+        // Write meta.json last so it acts as the commit marker for completed downloads.
+        fs::write(cache_dir.join("meta.json"), &meta_bytes).map_err(|error| error.to_string())?;
         fetched += 1;
     }
     if fetched > 0 {
@@ -330,7 +331,7 @@ pub async fn upload_logs_chunks(
     config: &TierConfig,
     now_ms: i64,
 ) -> Result<usize, String> {
-    let cutoff_ns = (now_ms - config.hot_retention_ms) * 1_000_000;
+    let cutoff_ns = now_ms.saturating_sub(config.hot_retention_ms).saturating_mul(1_000_000);
     let dir = logs.chunk_dir();
     let mut uploaded = 0usize;
     for (id, _min_ts, max_ts) in logs.chunks_meta() {
@@ -364,7 +365,7 @@ pub async fn evict_logs_chunks(
     config: &TierConfig,
     now_ms: i64,
 ) -> Result<usize, String> {
-    let cutoff_ns = (now_ms - config.hot_retention_ms) * 1_000_000;
+    let cutoff_ns = now_ms.saturating_sub(config.hot_retention_ms).saturating_mul(1_000_000);
     let mut evicted = 0usize;
     for (id, _min_ts, max_ts) in logs.chunks_meta() {
         if max_ts >= cutoff_ns {
@@ -434,7 +435,7 @@ pub async fn retain_logs_cold(
     cold_retention_ms: i64,
     now_ms: i64,
 ) -> Result<usize, String> {
-    let cutoff_ns = (now_ms - cold_retention_ms) * 1_000_000;
+    let cutoff_ns = now_ms.saturating_sub(cold_retention_ms).saturating_mul(1_000_000);
     let prefix = format!("{}/", logs_prefix(tenant));
     let keys = store.list(&prefix).await.map_err(|error| error.to_string())?;
     let mut deleted = 0usize;
@@ -469,7 +470,7 @@ pub async fn upload_trace_blocks(
     config: &TierConfig,
     now_ms: i64,
 ) -> Result<usize, String> {
-    let cutoff_ns = (now_ms - config.hot_retention_ms) * 1_000_000;
+    let cutoff_ns = now_ms.saturating_sub(config.hot_retention_ms).saturating_mul(1_000_000);
     let dir = traces.block_dir();
     let mut uploaded = 0usize;
     for (id, _min_start, max_end) in traces.blocks_meta() {
@@ -503,7 +504,7 @@ pub async fn evict_trace_blocks(
     config: &TierConfig,
     now_ms: i64,
 ) -> Result<usize, String> {
-    let cutoff_ns = (now_ms - config.hot_retention_ms) * 1_000_000;
+    let cutoff_ns = now_ms.saturating_sub(config.hot_retention_ms).saturating_mul(1_000_000);
     let mut evicted = 0usize;
     for (id, _min_start, max_end) in traces.blocks_meta() {
         if max_end >= cutoff_ns {
@@ -573,7 +574,7 @@ pub async fn retain_traces_cold(
     cold_retention_ms: i64,
     now_ms: i64,
 ) -> Result<usize, String> {
-    let cutoff_ns = (now_ms - cold_retention_ms) * 1_000_000;
+    let cutoff_ns = now_ms.saturating_sub(cold_retention_ms).saturating_mul(1_000_000);
     let prefix = format!("{}/", traces_prefix(tenant));
     let keys = store.list(&prefix).await.map_err(|error| error.to_string())?;
     let mut deleted = 0usize;

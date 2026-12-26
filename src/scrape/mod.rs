@@ -324,21 +324,35 @@ pub fn check_target_allowed(address: &str, scheme: &str) -> Result<(), String> {
     for ip in addresses {
         let blocked = match ip {
             std::net::IpAddr::V4(v4) => {
+                let o = v4.octets();
                 v4.is_loopback()
                     || v4.is_private()
                     || v4.is_link_local()
                     || v4.is_unspecified()
                     || v4.is_broadcast()
-                    || v4.octets()[0] == 0
+                    || v4.is_multicast()
+                    || o[0] == 0
+                    || (o[0] == 100 && (o[1] & 0xc0) == 64)
             }
             std::net::IpAddr::V6(v6) => {
                 v6.is_loopback()
                     || v6.is_unspecified()
+                    || v6.is_multicast()
                     || (v6.segments()[0] & 0xfe00) == 0xfc00
                     || (v6.segments()[0] & 0xffc0) == 0xfe80
                     || v6
                         .to_ipv4_mapped()
-                        .map(|v4| v4.is_loopback() || v4.is_private() || v4.is_link_local())
+                        .map(|v4| {
+                            let o = v4.octets();
+                            v4.is_loopback()
+                                || v4.is_private()
+                                || v4.is_link_local()
+                                || v4.is_unspecified()
+                                || v4.is_broadcast()
+                                || v4.is_multicast()
+                                || o[0] == 0
+                                || (o[0] == 100 && (o[1] & 0xc0) == 64)
+                        })
                         .unwrap_or(false)
             }
         };

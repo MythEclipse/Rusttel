@@ -339,14 +339,21 @@ fn eval_binary(
                     .or_default()
                     .push(sample);
             }
+            let mut lhs_counts: BTreeMap<LabelSet, usize> = BTreeMap::new();
+            for sample in &lhs {
+                *lhs_counts.entry(match_key(&sample.labels, matching)).or_insert(0) += 1;
+            }
             let mut out = Vec::new();
             for left_sample in lhs {
                 let key = match_key(&left_sample.labels, matching);
                 let Some(right_samples) = rhs_map.get(&key) else {
                     continue;
                 };
-                if right_samples.len() > 1 && !matching.group_left && !matching.group_right {
-                    return Err("many-to-many matching not allowed: use group_left or group_right".to_string());
+                if right_samples.len() > 1 && !matching.group_right {
+                    return Err("many-to-many matching not allowed: use group_right".to_string());
+                }
+                if matching.group_right && lhs_counts.get(&key).copied().unwrap_or(0) > 1 {
+                    return Err("many-to-many matching not allowed: multiple left samples for group_right".to_string());
                 }
                 for right_sample in right_samples {
                     if is_comparison && !bool_modifier {
@@ -365,7 +372,7 @@ fn eval_binary(
                             &right_sample.labels
                         };
                         labels = strip_name(&labels);
-                        if matching.on {
+                        if matching.on && !matching.group_left && !matching.group_right {
                             labels.retain(|(name, _)| matching.labels.iter().any(|label| label == name));
                         }
                         if (matching.group_left || matching.group_right) && !matching.include.is_empty() {
@@ -888,9 +895,14 @@ fn histogram_quantile(phi: f64, vector: Vec<InstantSample>) -> Vec<InstantSample
     let mut out = Vec::new();
     for (labels, mut buckets) in groups {
         buckets.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-        let total = buckets.last().map(|(_, count)| *count).unwrap_or(0.0);
+        let has_inf = buckets.iter().any(|(bound, _)| bound.is_infinite() && bound.is_sign_positive());
+        let total = if has_inf {
+            buckets.last().map(|(_, count)| *count).unwrap_or(0.0)
+        } else {
+            0.0
+        };
         let mut value = f64::NAN;
-        if total > 0.0 && !phi.is_nan() && (0.0..=1.0).contains(&phi) {
+        if has_inf && total > 0.0 && !phi.is_nan() && (0.0..=1.0).contains(&phi) {
             let rank = phi * total;
             let mut previous_bound = 0.0;
             let mut previous_count = 0.0;

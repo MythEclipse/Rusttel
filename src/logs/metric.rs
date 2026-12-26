@@ -177,12 +177,21 @@ pub fn eval_metric(
     step_ns: i64,
 ) -> Result<Vec<MetricSeries>, String> {
     let step_ns = step_ns.max(1_000_000);
-    let range_ns = query.range_ms * 1_000_000;
+    let range_ns = query.range_ms.saturating_mul(1_000_000);
+    const MAX_METRIC_STEPS: i64 = 11_000;
+    if end_ns >= start_ns && (end_ns - start_ns) / step_ns > MAX_METRIC_STEPS {
+        return Err(format!(
+            "exceeded maximum resolution of {MAX_METRIC_STEPS} points per series"
+        ));
+    }
     let mut steps: Vec<i64> = Vec::new();
     let mut timestamp = start_ns - (start_ns % step_ns);
     while timestamp <= end_ns {
         steps.push(timestamp);
-        timestamp += step_ns;
+        timestamp = match timestamp.checked_add(step_ns) {
+            Some(next) => next,
+            None => break,
+        };
     }
     if steps.is_empty() {
         steps.push(end_ns);

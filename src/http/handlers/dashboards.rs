@@ -56,6 +56,17 @@ pub async fn store(request: Request) -> Response {
         .uid
         .filter(|uid| !uid.trim().is_empty())
         .unwrap_or_else(|| ulid::Ulid::generate().to_string().to_lowercase());
+    if let Ok(Some(_)) = Dashboard::query()
+        .filter(Dashboard::project_id.eq(project.id) & Dashboard::uid.eq(&uid))
+        .first()
+        .await
+    {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({ "error": format!("dashboard uid {uid:?} already exists in this project") })),
+        )
+            .into_response();
+    }
     let panels = input.panels.unwrap_or_else(|| json!([]));
     let folder = input.folder.unwrap_or_else(|| "General".to_string());
     match create!(Dashboard {

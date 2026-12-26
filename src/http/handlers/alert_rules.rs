@@ -152,6 +152,9 @@ pub async fn update(Params(id): Params<String>, request: Request) -> Response {
         return bad_request("kind must be alert or record");
     }
     let record = input.record.or_else(|| rule.record.clone());
+    if kind == "record" && record.as_deref().unwrap_or("").trim().is_empty() {
+        return bad_request("record metric name is required for recording rules");
+    }
     let group_name = input.group_name.unwrap_or_else(|| rule.group_name.clone());
     let labels = input
         .labels

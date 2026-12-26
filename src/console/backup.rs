@@ -147,7 +147,18 @@ pub async fn telemetry_restore(
         serde_json::from_str(&manifest_text).map_err(|error| laravel::Error::msg(error.to_string()))?;
     let source = from.join("telemetry");
     for entry in &manifest.files {
-        let path = source.join(&entry.path);
+        let rel = std::path::Path::new(&entry.path);
+        if rel.is_absolute()
+            || rel
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)))
+        {
+            return Err(laravel::Error::msg(format!(
+                "invalid backup path in manifest: {:?}",
+                entry.path
+            )));
+        }
+        let path = source.join(rel);
         let actual = sha256_file(&path).map_err(|error| laravel::Error::msg(format!("{}: {error}", path.display())))?;
         if actual != entry.sha256 {
             return Err(laravel::Error::msg(format!(

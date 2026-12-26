@@ -135,9 +135,30 @@ pub async fn push(request: Request) -> Response {
     };
     let mut entries = Vec::new();
     if is_protobuf_request(&request) {
+        const MAX_SNAPPY_BYTES: usize = 64 * 1024 * 1024;
+        let encoding = request
+            .header("content-encoding")
+            .map(|value| value.to_ascii_lowercase())
+            .unwrap_or_default();
+        let decoded_len = match snap::raw::decompress_len(&body) {
+            Ok(len) => len,
+            Err(error) if !encoding.contains("snappy") => {
+                // Only fall back to raw protobuf if client did not declare snappy encoding.
+                if LokiProtoPushRequest::decode(body.as_slice()).is_ok() {
+                    body.len()
+                } else {
+                    return bad_request(format!("invalid Loki snappy body: {error}"));
+                }
+            }
+            Err(error) => return bad_request(format!("invalid Loki snappy body: {error}")),
+        };
+        if decoded_len > MAX_SNAPPY_BYTES {
+            return bad_request("decompressed Loki protobuf body exceeds size limit");
+        }
         let decompressed = match snap::raw::Decoder::new().decompress_vec(&body) {
             Ok(bytes) => bytes,
-            Err(_) => body,
+            Err(_) if !encoding.contains("snappy") => body,
+            Err(error) => return bad_request(format!("invalid Loki snappy body: {error}")),
         };
         let proto = match LokiProtoPushRequest::decode(decompressed.as_slice()) {
             Ok(proto) => proto,
