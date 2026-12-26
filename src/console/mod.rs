@@ -5,13 +5,6 @@ pub mod telemetry;
 
 use laravel::schedule::{self, Schedule};
 
-async fn flush_tick() -> laravel::Result<()> {
-    if let Err(error) = telemetry::flush_all().await {
-        eprintln!("rusttel:flush failed: {error}");
-    }
-    Ok(())
-}
-
 async fn scrape_tick() -> laravel::Result<()> {
     if let Err(error) = crate::scrape::scrape_all(false).await {
         eprintln!("rusttel:scrape failed: {error}");
@@ -20,33 +13,37 @@ async fn scrape_tick() -> laravel::Result<()> {
 }
 
 async fn tier_tick() -> laravel::Result<()> {
-    let _ = telemetry::tier_sync().await;
+    if let Err(error) = telemetry::tier_sync().await {
+        eprintln!("rusttel:tier failed: {error}");
+    }
     Ok(())
 }
 
 async fn compact_tick() -> laravel::Result<()> {
-    let _ = telemetry::compact_all().await;
+    if let Err(error) = telemetry::compact_all().await {
+        eprintln!("rusttel:compact failed: {error}");
+    }
     Ok(())
 }
 
 async fn retain_tick() -> laravel::Result<()> {
-    let _ = telemetry::retain_all().await;
+    if let Err(error) = telemetry::retain_all().await {
+        eprintln!("rusttel:retain failed: {error}");
+    }
     Ok(())
 }
 
 async fn alerts_tick() -> laravel::Result<()> {
-    let _ = telemetry::evaluate_alerts().await;
+    if let Err(error) = telemetry::evaluate_alerts().await {
+        eprintln!("rusttel:alerts failed: {error}");
+    }
     Ok(())
 }
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
-    schedule.command("inspire").hourly();
-    schedule
-        .call(flush_tick)
-        .every_five_seconds()
-        .name("rusttel:flush")
-        .on_one_runner();
+    // Head/WAL flushing runs in-process inside the HTTP server (`src/app.rs`)
+    // so a separate scheduler process cannot race the live server's WAL.
     schedule
         .call(scrape_tick)
         .every_five_seconds()

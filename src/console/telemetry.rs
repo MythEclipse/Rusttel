@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use laravel::console::{Console, command};
 
 use crate::http::handlers::tiering;
@@ -221,6 +219,3 @@ pub async fn telemetry_status(console: &mut Console) -> laravel::Result<()> {
     }
     Ok(())
 }
-
-#[allow(dead_code)]
-fn _arc_marker(_store: Arc<S3Store>) {}

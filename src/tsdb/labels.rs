@@ -7,13 +7,13 @@ pub const METRIC_NAME: &str = "__name__";
 
 /// Sort labels by name, drop empty values and duplicate names (last wins).
 pub fn canonicalize(labels: LabelSet) -> LabelSet {
-    let mut labels: LabelSet = labels
-        .into_iter()
-        .filter(|(name, value)| !name.is_empty() && !value.is_empty())
-        .collect();
-    labels.sort_by(|a, b| a.0.cmp(&b.0));
-    labels.dedup_by(|a, b| a.0 == b.0);
-    labels
+    let mut map = std::collections::BTreeMap::new();
+    for (name, value) in labels {
+        if !name.is_empty() && !value.is_empty() {
+            map.insert(name, value);
+        }
+    }
+    map.into_iter().collect()
 }
 
 /// Build a label set from a map.

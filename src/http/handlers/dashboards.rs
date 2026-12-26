@@ -169,11 +169,25 @@ fn build_auto_panels(metrics: &[String]) -> Vec<serde_json::Value> {
         .collect();
     let mut handled: BTreeSet<String> = BTreeSet::new();
     let mut panels: Vec<serde_json::Value> = Vec::new();
-    let services = [
-        ("GitFerrum", "gitferrum"),
-        ("TeleUploader", "teleuploader"),
-        ("Rusttel", "rusttel"),
-    ];
+    let mut prefixes: BTreeSet<String> = BTreeSet::new();
+    for metric in &set {
+        if let Some((prefix, _)) = metric.split_once('_')
+            && !prefix.is_empty()
+        {
+            prefixes.insert(prefix.to_string());
+        }
+    }
+    let services: Vec<(String, String)> = prefixes
+        .iter()
+        .map(|prefix| {
+            let mut chars = prefix.chars();
+            let label = match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => prefix.clone(),
+            };
+            (label, prefix.clone())
+        })
+        .collect();
 
     let mut overview: Vec<serde_json::Value> = Vec::new();
     if set.contains("up") {
@@ -184,7 +198,7 @@ fn build_auto_panels(metrics: &[String]) -> Vec<serde_json::Value> {
         }));
         handled.insert("up".to_string());
     }
-    for (label, prefix) in services {
+    for (label, prefix) in &services {
         let request_metric = format!("{prefix}_http_requests_total");
         if set.contains(request_metric.as_str()) {
             overview.push(json!({
@@ -213,12 +227,7 @@ fn build_auto_panels(metrics: &[String]) -> Vec<serde_json::Value> {
         panels.extend(overview);
     }
 
-    for (label, prefix) in [
-        ("GitFerrum", "gitferrum"),
-        ("TeleUploader", "teleuploader"),
-        ("Rusttel", "rusttel"),
-        ("Scrape", "scrape"),
-    ] {
+    for (label, prefix) in &services {
         let group_prefix = format!("{prefix}_");
         let group_metrics: Vec<&str> = metrics
             .iter()

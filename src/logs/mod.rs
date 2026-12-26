@@ -208,15 +208,20 @@ impl LogsStore {
             }
         }
 
-        let mut out: Vec<StreamResult> = streams
+        let mut all_entries: Vec<(LabelSet, LogEntry)> = streams
             .into_iter()
-            .map(|(labels, mut entries)| {
-                entries.sort_by_key(|entry| std::cmp::Reverse(entry.ts_ns));
-                if entries.len() > limit {
-                    entries.truncate(limit);
-                }
-                StreamResult { labels, entries }
-            })
+            .flat_map(|(labels, entries)| entries.into_iter().map(move |entry| (labels.clone(), entry)))
+            .collect();
+        all_entries.sort_by_key(|(_, entry)| std::cmp::Reverse(entry.ts_ns));
+        all_entries.truncate(limit);
+
+        let mut grouped: BTreeMap<LabelSet, Vec<LogEntry>> = BTreeMap::new();
+        for (labels, entry) in all_entries {
+            grouped.entry(labels).or_default().push(entry);
+        }
+        let mut out: Vec<StreamResult> = grouped
+            .into_iter()
+            .map(|(labels, entries)| StreamResult { labels, entries })
             .collect();
         out.sort_by(|a, b| a.labels.cmp(&b.labels));
         Ok(out)

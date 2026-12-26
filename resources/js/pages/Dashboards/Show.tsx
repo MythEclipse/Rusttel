@@ -110,6 +110,7 @@ export default function DashboardShow({ uid }: { uid: string }) {
     const [dashboard, setDashboard] = useState<DashboardModel | null>(null);
     const [results, setResults] = useState<Record<number, PanelResult>>({});
     const [variables, setVariables] = useState<Record<string, string>>({});
+    const [variableOptions, setVariableOptions] = useState<Record<string, string[]>>({});
     const [editing, setEditing] = useState(false);
     const [newPanel, setNewPanel] = useState<Panel>({ type: 'timeseries', title: '', query: '' });
     const [variablesText, setVariablesText] = useState('');
@@ -117,21 +118,22 @@ export default function DashboardShow({ uid }: { uid: string }) {
     const [error, setError] = useState<string | null>(null);
     const [refreshTick, setRefreshTick] = useState(0);
     const [refreshSeconds, setRefreshSeconds] = useState(30);
+    const [rangeSeconds, setRangeSeconds] = useState(3600);
 
     async function load() {
+        setError(null);
         try {
-            const response =
-                uid === AUTO_DASHBOARD_UID
-                    ? await api<{ data: DashboardModel }>('/api/dashboards/auto', { method: 'POST' })
-                    : await api<{ data: DashboardModel }>(`/api/dashboards/${uid}`);
+            const response = await api<{ data: DashboardModel }>(`/api/dashboards/${uid}`);
             setDashboard(response.data);
             setVariablesText(JSON.stringify(response.data.variables ?? [], null, 2));
             const defaults: Record<string, string> = {};
             for (const variable of response.data.variables ?? []) {
                 defaults[variable.name] = variable.default ?? variable.values?.[0] ?? '';
             }
-            setVariables((current) => ({ ...defaults, ...current }));
+            setVariables(defaults);
+            setVariableOptions({});
         } catch (err) {
+            setDashboard(null);
             setError(err instanceof Error ? err.message : String(err));
         }
     }
@@ -143,11 +145,7 @@ export default function DashboardShow({ uid }: { uid: string }) {
     useEffect(() => {
         if (refreshSeconds <= 0) return;
         const interval = setInterval(() => {
-            if (uid === AUTO_DASHBOARD_UID) {
-                void load();
-            } else {
-                setRefreshTick((tick) => tick + 1);
-            }
+            setRefreshTick((tick) => tick + 1);
         }, refreshSeconds * 1000);
         return () => clearInterval(interval);
     }, [refreshSeconds, uid]);
@@ -158,22 +156,23 @@ export default function DashboardShow({ uid }: { uid: string }) {
         const list = Array.isArray(dashboard.variables) ? dashboard.variables : [];
         async function resolveVariables() {
             const resolved: Record<string, string> = {};
+            const optionsMap: Record<string, string[]> = {};
             for (const variable of list) {
                 if (variable.type === 'query' && variable.query) {
                     const match = variable.query.match(/label_values\(([^,]+),\s*([^)]+)\)/);
                     try {
+                        let values: string[] = [];
                         if (match) {
                             const label = match[2].trim();
                             const response = await api<{ data: string[] }>(
                                 `/api/v1/label/${encodeURIComponent(label)}/values`,
                             );
-                            resolved[variable.name] =
-                                variables[variable.name] || variable.default || response.data?.[0] || '';
+                            values = response.data ?? [];
                         } else {
                             const response = await api<{
                                 data?: { result: { metric: Record<string, string> }[] };
                             }>(`/api/v1/query?query=${encodeURIComponent(variable.query)}`);
-                            const values = Array.from(
+                            values = Array.from(
                                 new Set(
                                     (response.data?.result ?? []).map((item) =>
                                         variable.labelName
@@ -182,15 +181,27 @@ export default function DashboardShow({ uid }: { uid: string }) {
                                     ),
                                 ),
                             ).filter(Boolean);
-                            resolved[variable.name] = variables[variable.name] || variable.default || values[0] || '';
                         }
+                        optionsMap[variable.name] = values;
+                        resolved[variable.name] = variable.default || values[0] || '';
                     } catch {
-                        resolved[variable.name] = variables[variable.name] || variable.default || '';
+                        resolved[variable.name] = variable.default || '';
                     }
                 }
             }
-            if (!cancelled && Object.keys(resolved).length > 0) {
-                setVariables((current) => ({ ...current, ...resolved }));
+            if (!cancelled) {
+                if (Object.keys(optionsMap).length > 0) {
+                    setVariableOptions((current) => ({ ...current, ...optionsMap }));
+                }
+                if (Object.keys(resolved).length > 0) {
+                    setVariables((current) => {
+                        const next = { ...current };
+                        for (const [key, fallback] of Object.entries(resolved)) {
+                            if (!next[key]) next[key] = fallback;
+                        }
+                        return next;
+                    });
+                }
             }
         }
         void resolveVariables();
@@ -206,9 +217,9 @@ export default function DashboardShow({ uid }: { uid: string }) {
             const panels = Array.isArray(dashboard?.panels) ? dashboard.panels : [];
             const next: Record<number, PanelResult> = {};
             const end = Math.floor(Date.now() / 1000);
-            const start = end - 3600;
+            const start = end - rangeSeconds;
             const endNs = Date.now() * 1_000_000;
-            const startNs = endNs - 3600 * 1_000_000_000;
+            const startNs = endNs - rangeSeconds * 1_000_000_000;
             await Promise.all(
                 panels.map(async (panel, index) => {
                     const query = panel.query ? substitute(panel.query, variables) : '';
@@ -237,12 +248,13 @@ export default function DashboardShow({ uid }: { uid: string }) {
                             );
                             next[index] = { logs: response.data?.result ?? [] };
                         } else {
+                            const stepSeconds = Math.max(15, Math.floor(rangeSeconds / 120));
                             const response = await api<{
                                 status: string;
                                 data?: { result: MatrixSeries[] };
                                 error?: string;
                             }>(
-                                `/api/v1/query_range?query=${encodeURIComponent(query)}&start=${start}&end=${end}&step=30s`,
+                                `/api/v1/query_range?query=${encodeURIComponent(query)}&start=${start}&end=${end}&step=${stepSeconds}s`,
                             );
                             next[index] = response.data ? { series: response.data.result } : { error: response.error };
                         }
@@ -257,7 +269,7 @@ export default function DashboardShow({ uid }: { uid: string }) {
         return () => {
             cancelled = true;
         };
-    }, [dashboard, variables, refreshTick]);
+    }, [dashboard, variables, refreshTick, rangeSeconds]);
 
     const variableNames = useMemo(() => Object.keys(variables), [variables]);
 
@@ -371,18 +383,23 @@ export default function DashboardShow({ uid }: { uid: string }) {
                     <Button size="sm" onClick={exportJson}>
                         Export JSON
                     </Button>
-                    <Button
-                        size="sm"
-                        onClick={() => {
-                            if (uid === AUTO_DASHBOARD_UID) {
-                                void load();
-                            } else {
-                                setRefreshTick((tick) => tick + 1);
-                            }
-                        }}
-                    >
+                    <Button size="sm" onClick={() => setRefreshTick((tick) => tick + 1)}>
                         Refresh
                     </Button>
+                    <label className="flex items-center gap-2 font-mono text-[10px] text-faint">
+                        range
+                        <Select
+                            value={rangeSeconds}
+                            onChange={(event) => setRangeSeconds(Number(event.target.value))}
+                            className="w-24 py-1 font-sans text-xs"
+                            title="Time range"
+                        >
+                            <option value={900}>15m</option>
+                            <option value={3600}>1h</option>
+                            <option value={21600}>6h</option>
+                            <option value={86400}>24h</option>
+                        </Select>
+                    </label>
                     <label className="flex items-center gap-2 font-mono text-[10px] text-faint">
                         refresh
                         <Select
@@ -408,7 +425,10 @@ export default function DashboardShow({ uid }: { uid: string }) {
                     {dashboardVariables.map((variable) => (
                         <VariableInput
                             key={variable.name}
-                            variable={variable}
+                            variable={{
+                                ...variable,
+                                values: variableOptions[variable.name] ?? variable.values,
+                            }}
                             value={variables[variable.name] ?? ''}
                             onChange={(value) => setVariables((current) => ({ ...current, [variable.name]: value }))}
                         />
@@ -590,7 +610,9 @@ function PanelView({
         );
     }
     if (panel.type === 'service-map') {
-        if (!result?.graph) return <LoadingText />;
+        if (!result) return <LoadingText />;
+        if (result.error) return <p className="font-mono text-[11px] text-danger">{result.error}</p>;
+        if (!result.graph) return <LoadingText />;
         return (
             <div className="divide-y divide-line/60 text-xs">
                 {(result.graph.edges ?? []).map((edge, index) => (
@@ -604,13 +626,14 @@ function PanelView({
                     </div>
                 ))}
                 {(result.graph.edges ?? []).length === 0 && (
-                    <p className="py-2 font-mono text-[11px] text-faint">No service edges in the last hour.</p>
+                    <p className="py-2 font-mono text-[11px] text-faint">No service edges in selected range.</p>
                 )}
             </div>
         );
     }
     if (panel.type === 'trace-list') {
         if (!result) return <LoadingText />;
+        if (result.error) return <p className="font-mono text-[11px] text-danger">{result.error}</p>;
         const traces = result.traces ?? [];
         return (
             <div className="overflow-x-auto">

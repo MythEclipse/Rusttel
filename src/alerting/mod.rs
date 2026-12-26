@@ -263,11 +263,30 @@ impl AlertManager {
     /// Drain queued firing/resolved transitions and POST them to
     /// `ALERT_WEBHOOK_URL` as an Alertmanager-style payload.
     pub async fn send_notifications(&self) -> Result<usize, String> {
+        self.send_notifications_with_project(None).await
+    }
+
+    pub async fn send_notifications_with_project(&self, project_id: Option<u64>) -> Result<usize, String> {
         let notifications: Vec<AlertNotification> = {
             let mut outbox = self.outbox.lock().map_err(|_| "alert state poisoned".to_string())?;
             std::mem::take(&mut *outbox)
         };
         if notifications.is_empty() {
+            return Ok(0);
+        }
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        let mut unsilenced: Vec<AlertNotification> = Vec::with_capacity(notifications.len());
+        for notification in notifications {
+            if let Some(pid) = project_id
+                && let Ok(silences) =
+                    crate::http::handlers::silences::active_silence_ids(pid, &notification.labels, now_ms).await
+                && !silences.is_empty()
+            {
+                continue;
+            }
+            unsilenced.push(notification);
+        }
+        if unsilenced.is_empty() {
             return Ok(0);
         }
         let mut urls: Vec<String> = Vec::new();
@@ -287,7 +306,9 @@ impl AlertManager {
         if urls.is_empty() {
             return Ok(0);
         }
-        let alerts: Vec<serde_json::Value> = notifications
+        let has_firing = unsilenced.iter().any(|n| n.status == "firing");
+        let top_status = if has_firing { "firing" } else { "resolved" };
+        let alerts: Vec<serde_json::Value> = unsilenced
             .iter()
             .map(|notification| {
                 serde_json::json!({
@@ -305,7 +326,7 @@ impl AlertManager {
         let payload = serde_json::json!({
             "version": "4",
             "groupKey": "{}",
-            "status": "firing",
+            "status": top_status,
             "receiver": "webhook",
             "groupLabels": {},
             "commonLabels": {},
@@ -321,12 +342,15 @@ impl AlertManager {
                 .timeout(std::time::Duration::from_secs(10))
                 .await
             {
-                Ok(response) if response.successful() => delivered += notifications.len(),
+                Ok(response) if response.successful() => delivered += unsilenced.len(),
                 Ok(response) => errors.push(format!("{url}: HTTP {}", response.status())),
                 Err(error) => errors.push(format!("{url}: {error}")),
             }
         }
         if !errors.is_empty() && delivered == 0 {
+            if let Ok(mut outbox) = self.outbox.lock() {
+                outbox.extend(unsilenced);
+            }
             return Err(format!("alert webhook failed: {}", errors.join("; ")));
         }
         Ok(delivered)
@@ -406,6 +430,9 @@ pub async fn evaluate_project(project: &crate::models::Project) -> Result<usize,
         .await
         .map_err(|error| error.to_string())?;
     let tsdb = crate::tsdb::for_tenant(&project.slug)?;
+    if let Err(error) = crate::http::handlers::tiering::prefetch(&project.slug, &tsdb, 0, i64::MAX).await {
+        eprintln!("alert prefetch failed for {}: {error}", project.slug);
+    }
     let manager = for_tenant(&project.slug);
     let now_ms = chrono::Utc::now().timestamp_millis();
     let mut evaluated = 0usize;
@@ -436,7 +463,7 @@ pub async fn evaluate_project(project: &crate::models::Project) -> Result<usize,
         manager.evaluate(&tsdb, &spec, now_ms)?;
         evaluated += 1;
     }
-    manager.send_notifications().await?;
+    manager.send_notifications_with_project(Some(project.id)).await?;
     Ok(evaluated)
 }
 

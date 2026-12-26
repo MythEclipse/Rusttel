@@ -69,7 +69,7 @@ fn parse_line(line: &str) -> Result<ExposedSample, String> {
                 return Err(format!("expected quoted value for label {label_name}"));
             }
             position += 1;
-            let mut value = String::new();
+            let mut value_bytes = Vec::new();
             let mut closed = false;
             while position < bytes.len() {
                 match bytes[position] {
@@ -79,10 +79,10 @@ fn parse_line(line: &str) -> Result<ExposedSample, String> {
                             return Err("unterminated escape".to_string());
                         }
                         match bytes[position] {
-                            b'n' => value.push('\n'),
-                            b'\\' => value.push('\\'),
-                            b'"' => value.push('"'),
-                            other => value.push(other as char),
+                            b'n' => value_bytes.push(b'\n'),
+                            b'\\' => value_bytes.push(b'\\'),
+                            b'"' => value_bytes.push(b'"'),
+                            other => value_bytes.push(other),
                         }
                         position += 1;
                     }
@@ -92,7 +92,7 @@ fn parse_line(line: &str) -> Result<ExposedSample, String> {
                         break;
                     }
                     other => {
-                        value.push(other as char);
+                        value_bytes.push(other);
                         position += 1;
                     }
                 }
@@ -100,6 +100,7 @@ fn parse_line(line: &str) -> Result<ExposedSample, String> {
             if !closed {
                 return Err("unterminated label value".to_string());
             }
+            let value = String::from_utf8(value_bytes).map_err(|_| "invalid UTF-8 in label value".to_string())?;
             labels.push((label_name.to_string(), value));
             skip_spaces(bytes, &mut position);
             if position < bytes.len() && bytes[position] == b',' {

@@ -27,6 +27,14 @@ struct RuleInput {
     enabled: Option<bool>,
 }
 
+fn serialize_rule(rule: &AlertRule) -> serde_json::Value {
+    let mut value = serde_json::to_value(rule).unwrap_or_else(|_| json!({}));
+    if let Some(obj) = value.as_object_mut() {
+        obj.insert("query".to_string(), json!(rule.promql));
+    }
+    value
+}
+
 pub async fn index(request: Request) -> Response {
     let project = match resolve_project(&request).await {
         Ok(project) => project,
@@ -38,7 +46,10 @@ pub async fn index(request: Request) -> Response {
         .get()
         .await
     {
-        Ok(rules) => Json(json!({ "data": rules })).into_response(),
+        Ok(rules) => {
+            let data: Vec<serde_json::Value> = rules.iter().map(serialize_rule).collect();
+            Json(json!({ "data": data })).into_response()
+        }
         Err(error) => internal_error(error.to_string()),
     }
 }
@@ -85,7 +96,7 @@ pub async fn store(request: Request) -> Response {
     })
     .await
     {
-        Ok(rule) => (StatusCode::CREATED, Json(json!({ "data": rule }))).into_response(),
+        Ok(rule) => (StatusCode::CREATED, Json(json!({ "data": serialize_rule(&rule) }))).into_response(),
         Err(error) => internal_error(error.to_string()),
     }
 }
@@ -99,7 +110,9 @@ pub async fn show(Params(id): Params<String>, request: Request) -> Response {
         return bad_request("invalid rule id");
     };
     match AlertRule::find(id).await {
-        Ok(Some(rule)) if rule.project_id == project.id => Json(json!({ "data": rule })).into_response(),
+        Ok(Some(rule)) if rule.project_id == project.id => {
+            Json(json!({ "data": serialize_rule(&rule) })).into_response()
+        }
         Ok(_) => (StatusCode::NOT_FOUND, Json(json!({ "error": "rule not found" }))).into_response(),
         Err(error) => internal_error(error.to_string()),
     }
@@ -166,7 +179,7 @@ pub async fn update(Params(id): Params<String>, request: Request) -> Response {
         return internal_error(error.to_string());
     }
     match AlertRule::find(id).await {
-        Ok(Some(rule)) => Json(json!({ "data": rule })).into_response(),
+        Ok(Some(rule)) => Json(json!({ "data": serialize_rule(&rule) })).into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, Json(json!({ "error": "rule not found" }))).into_response(),
         Err(error) => internal_error(error.to_string()),
     }
@@ -220,6 +233,47 @@ pub async fn evaluate(request: Request) -> Response {
     let mut active = Vec::new();
     let mut resolved = Vec::new();
     for rule in &rules {
+        if rule.kind == "record" {
+            let Some(record_name) = rule.record.as_deref().filter(|name| !name.trim().is_empty()) else {
+                continue;
+            };
+            match crate::query::promql::eval_query(&tsdb, &rule.promql, now_ms) {
+                Ok(crate::query::promql::Value::Vector(samples)) => {
+                    for sample in samples {
+                        let mut labels = sample.labels;
+                        labels.retain(|(k, _)| k != "__name__");
+                        labels.push(("__name__".to_string(), record_name.to_string()));
+                        if let serde_json::Value::Object(map) = &rule.labels {
+                            for (k, v) in map {
+                                if let Some(s) = v.as_str() {
+                                    labels.retain(|(existing, _)| existing != k);
+                                    labels.push((k.clone(), s.to_string()));
+                                }
+                            }
+                        }
+                        let _ = tsdb.append(
+                            crate::tsdb::labels::canonicalize(labels),
+                            &[(now_ms, sample.value)],
+                        );
+                    }
+                }
+                Ok(crate::query::promql::Value::Scalar(value)) => {
+                    let mut labels = vec![("__name__".to_string(), record_name.to_string())];
+                    if let serde_json::Value::Object(map) = &rule.labels {
+                        for (k, v) in map {
+                            if let Some(s) = v.as_str() {
+                                labels.retain(|(existing, _)| existing != k);
+                                labels.push((k.clone(), s.to_string()));
+                            }
+                        }
+                    }
+                    let _ = tsdb.append(crate::tsdb::labels::canonicalize(labels), &[(now_ms, value)]);
+                }
+                Ok(_) => {}
+                Err(error) => return bad_request(format!("recording rule {}: {error}", rule.name)),
+            }
+            continue;
+        }
         let spec = rule_spec(rule);
         match manager.evaluate(&tsdb, &spec, now_ms) {
             Ok((instances, resolved_instances)) => {
@@ -229,7 +283,7 @@ pub async fn evaluate(request: Request) -> Response {
             Err(error) => return bad_request(format!("rule {}: {error}", rule.name)),
         }
     }
-    if let Err(error) = manager.send_notifications().await {
+    if let Err(error) = manager.send_notifications_with_project(Some(project.id)).await {
         return internal_error(error);
     }
     Json(json!({ "data": { "active": active, "resolved": resolved } })).into_response()

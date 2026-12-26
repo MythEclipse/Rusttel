@@ -220,26 +220,26 @@ pub fn parse(input: &str) -> Result<LogQuery, String> {
                 regex: Some(regex),
             });
             rest = stripped.trim_start()[consumed..].trim_start();
-        } else if let Some(stripped) = rest.strip_prefix("| json") {
+        } else if let Some(stripped) = strip_stage_keyword(rest, "| json") {
             query.parsers.push(Parser::Json);
             rest = stripped.trim_start();
-        } else if let Some(stripped) = rest.strip_prefix("| logfmt") {
+        } else if let Some(stripped) = strip_stage_keyword(rest, "| logfmt") {
             query.parsers.push(Parser::Logfmt);
             rest = stripped.trim_start();
-        } else if let Some(stripped) = rest.strip_prefix("| regexp") {
+        } else if let Some(stripped) = strip_stage_keyword(rest, "| regexp") {
             let after = stripped.trim_start();
             let (pattern, consumed) = parse_string(after)?;
             let regex = Regex::new(&pattern).map_err(|error| format!("invalid regexp: {error}"))?;
             query.parsers.push(Parser::Regexp(regex));
             rest = after[consumed..].trim_start();
-        } else if let Some(stripped) = rest.strip_prefix("| unwrap") {
+        } else if let Some(stripped) = strip_stage_keyword(rest, "| unwrap") {
             let after = stripped.trim_start();
             let end = after
                 .find(|ch: char| ch.is_whitespace() || ch == '|')
                 .unwrap_or(after.len());
             query.unwrap = Some(after[..end].to_string());
             rest = after[end..].trim_start();
-        } else if let Some(stripped) = rest.strip_prefix("| limit") {
+        } else if let Some(stripped) = strip_stage_keyword(rest, "| limit") {
             let after = stripped.trim_start();
             let digits: String = after.chars().take_while(|ch| ch.is_ascii_digit()).collect();
             query.limit = digits.parse().ok();
@@ -297,12 +297,22 @@ pub fn parse(input: &str) -> Result<LogQuery, String> {
     Ok(query)
 }
 
+fn strip_stage_keyword<'a>(input: &'a str, keyword: &str) -> Option<&'a str> {
+    let rest = input.strip_prefix(keyword)?;
+    match rest.chars().next() {
+        None => Some(rest),
+        Some(ch) if ch.is_whitespace() || ch == '|' => Some(rest),
+        Some(_) => None,
+    }
+}
+
 fn find_closing_brace(input: &str, open: usize) -> Option<usize> {
     let bytes = input.as_bytes();
     let mut in_string = false;
     let mut index = open + 1;
     while index < bytes.len() {
         match bytes[index] {
+            b'\\' if in_string => index += 1,
             b'"' => in_string = !in_string,
             b'}' if !in_string => return Some(index),
             _ => {}

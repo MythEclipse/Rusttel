@@ -20,6 +20,7 @@ export default function Settings() {
     const [description, setDescription] = useState('');
     const [tokenName, setTokenName] = useState('default');
     const [newToken, setNewToken] = useState<string | null>(null);
+    const [copied, setCopied] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const tenant = currentTenant();
 
@@ -58,13 +59,20 @@ export default function Settings() {
     }
 
     async function deleteProject(id: number) {
-        await api(`/api/projects/${id}`, { method: 'DELETE' });
-        await refresh();
+        if (!window.confirm('Delete this project?')) return;
+        setError(null);
+        try {
+            await api(`/api/projects/${id}`, { method: 'DELETE' });
+            await refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : String(err));
+        }
     }
 
     async function createToken() {
         setError(null);
         setNewToken(null);
+        setCopied(false);
         try {
             const response = await api<{ token: string }>('/api/tokens', {
                 method: 'POST',
@@ -79,8 +87,14 @@ export default function Settings() {
     }
 
     async function deleteToken(id: number) {
-        await api(`/api/tokens/${id}`, { method: 'DELETE' });
-        await refresh();
+        if (!window.confirm('Revoke this API token?')) return;
+        setError(null);
+        try {
+            await api(`/api/tokens/${id}`, { method: 'DELETE' });
+            await refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : String(err));
+        }
     }
 
     return (
@@ -241,7 +255,23 @@ export default function Settings() {
                 </Panel>
                 {newToken && (
                     <div className="mt-3 border border-warn/40 bg-warn/10 px-4 py-3 text-sm">
-                        <p className="text-xs text-warn">Copy this token now — it is shown only once.</p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-warn">Copy this token now — it is shown only once.</p>
+                            <div className="flex gap-2">
+                                <Button
+                                    size="sm"
+                                    onClick={() => {
+                                        void navigator.clipboard?.writeText(newToken);
+                                        setCopied(true);
+                                    }}
+                                >
+                                    {copied ? 'Copied' : 'Copy'}
+                                </Button>
+                                <Button size="sm" variant="ghost" onClick={() => setNewToken(null)}>
+                                    Dismiss
+                                </Button>
+                            </div>
+                        </div>
                         <code className="mt-2 block break-all font-mono text-xs text-ink">{newToken}</code>
                     </div>
                 )}

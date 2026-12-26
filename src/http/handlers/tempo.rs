@@ -77,6 +77,9 @@ pub async fn get_trace(tenant: &str, trace_id: &str) -> Response {
         Ok(store) => store,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = super::tiering::prefetch_traces(tenant, &store, 0, i64::MAX).await {
+        return internal_error(error);
+    }
     let spans = store.get_trace(trace_id, 0, i64::MAX);
     if spans.is_empty() {
         return (StatusCode::NOT_FOUND, Json(json!({ "message": "trace not found" }))).into_response();
@@ -205,6 +208,9 @@ pub async fn service_graph(request: Request) -> Response {
         Ok(store) => store,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = super::tiering::prefetch_traces(&tenant, &store, start_ns, end_ns).await {
+        return internal_error(error);
+    }
     let spans = store.all_spans_range(start_ns, end_ns);
     use std::collections::{BTreeMap, BTreeSet, HashMap};
     let mut services_by_span: HashMap<String, String> = HashMap::new();

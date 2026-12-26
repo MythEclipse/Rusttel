@@ -94,6 +94,14 @@ pub async fn update(Params(id): Params<String>, request: Request) -> Response {
     };
     let name = input.name.unwrap_or(project.name.clone());
     let slug = input.slug.unwrap_or(project.slug.clone());
+    if slug.trim().is_empty() {
+        return bad_request("slug cannot be empty");
+    }
+    if slug != project.slug
+        && let Ok(Some(_)) = Project::first_where(Project::slug.eq(&slug)).await
+    {
+        return bad_request(format!("project slug {slug:?} already exists"));
+    }
     let description = input.description.or(project.description.clone());
     if let Err(error) = update!(project {
         name,

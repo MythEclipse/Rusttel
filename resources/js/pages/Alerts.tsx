@@ -42,6 +42,8 @@ export default function Alerts() {
     const [silenceName, setSilenceName] = useState('alertname');
     const [silenceValue, setSilenceValue] = useState('');
     const [silenceMinutes, setSilenceMinutes] = useState(60);
+    const [silenceComment, setSilenceComment] = useState('');
+    const [silenceRegex, setSilenceRegex] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     async function refresh() {
@@ -64,14 +66,18 @@ export default function Alerts() {
     }, []);
 
     async function createRule() {
+        if (!form.name.trim() || !form.query.trim()) {
+            setError('Rule name and PromQL query are required.');
+            return;
+        }
         setError(null);
         try {
             await api('/api/alert-rules', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    name: form.name,
-                    query: form.query,
+                    name: form.name.trim(),
+                    query: form.query.trim(),
                     for_seconds: form.for_seconds,
                     keep_firing_for_seconds: form.keep_firing_for_seconds,
                     kind: form.kind,
@@ -89,8 +95,14 @@ export default function Alerts() {
     }
 
     async function deleteRule(id: number) {
-        await api(`/api/alert-rules/${id}`, { method: 'DELETE' });
-        await refresh();
+        if (!window.confirm('Delete this alert rule?')) return;
+        setError(null);
+        try {
+            await api(`/api/alert-rules/${id}`, { method: 'DELETE' });
+            await refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : String(err));
+        }
     }
 
     async function evaluate() {
@@ -104,6 +116,10 @@ export default function Alerts() {
     }
 
     async function createSilence() {
+        if (!silenceName.trim() || !silenceValue.trim()) {
+            setError('Silence label name and value are required.');
+            return;
+        }
         setError(null);
         const now = Date.now();
         try {
@@ -111,14 +127,16 @@ export default function Alerts() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    matchers: [{ name: silenceName, value: silenceValue, isRegex: false }],
+                    matchers: [{ name: silenceName.trim(), value: silenceValue.trim(), isRegex: silenceRegex }],
                     startsAt: now,
                     endsAt: now + silenceMinutes * 60_000,
                     createdBy: 'ui',
-                    comment: 'created from UI',
+                    comment: silenceComment.trim() || 'created from UI',
                 }),
             });
             setSilenceValue('');
+            setSilenceComment('');
+            setSilenceRegex(false);
             await refresh();
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
@@ -126,8 +144,14 @@ export default function Alerts() {
     }
 
     async function deleteSilence(id: number) {
-        await api(`/api/v2/silences/${id}`, { method: 'DELETE' });
-        await refresh();
+        if (!window.confirm('Delete this silence?')) return;
+        setError(null);
+        try {
+            await api(`/api/v2/silences/${id}`, { method: 'DELETE' });
+            await refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : String(err));
+        }
     }
 
     return (
@@ -157,9 +181,9 @@ export default function Alerts() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {active.map((alert, index) => (
+                                {active.map((alert) => (
                                     <tr
-                                        key={index}
+                                        key={`${alert.labels.alertname ?? 'alert'}-${alert.startsAt}-${JSON.stringify(alert.labels)}`}
                                         className="border-b border-line/70 last:border-b-0 hover:bg-raised/60"
                                     >
                                         <td className="px-4 py-2.5 text-xs text-ink">{alert.labels.alertname}</td>
@@ -173,7 +197,7 @@ export default function Alerts() {
                                             <Badge tone={alertTone(alert.status.state)}>{alert.status.state}</Badge>
                                         </td>
                                         <td className="px-4 py-2.5 font-mono text-[11px] text-faint">
-                                            {alert.startsAt}
+                                            {alert.startsAt ? new Date(alert.startsAt).toLocaleString() : '—'}
                                         </td>
                                         <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-ink">
                                             {alert.value}
@@ -403,7 +427,22 @@ export default function Alerts() {
                                 <option value={1440}>1d</option>
                             </Select>
                         </Field>
-                        <div className="flex items-end">
+                        <Field label="comment">
+                            <Input
+                                placeholder="Maintenance window"
+                                value={silenceComment}
+                                onChange={(event) => setSilenceComment(event.target.value)}
+                            />
+                        </Field>
+                        <div className="flex items-end gap-3">
+                            <label className="flex items-center gap-1.5 font-mono text-xs text-muted">
+                                <input
+                                    type="checkbox"
+                                    checked={silenceRegex}
+                                    onChange={(event) => setSilenceRegex(event.target.checked)}
+                                />
+                                regex
+                            </label>
                             <Button onClick={() => void createSilence()}>Create silence</Button>
                         </div>
                     </div>

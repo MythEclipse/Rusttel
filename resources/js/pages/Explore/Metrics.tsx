@@ -225,8 +225,9 @@ function Chart({ series }: { series: MatrixSeries[] }) {
                     {formatTime(minTime * 1000)}
                 </text>
                 <text
-                    x={width - padding - 50}
+                    x={width - padding}
                     y={height - 10}
+                    textAnchor="end"
                     fontSize="10"
                     className="font-mono"
                     style={{ fill: 'var(--color-faint)' }}
@@ -267,6 +268,9 @@ function Chart({ series }: { series: MatrixSeries[] }) {
                         </span>
                     </span>
                 ))}
+                {series.length > 20 && (
+                    <span className="text-faint">Showing 20 of {series.length} series</span>
+                )}
             </div>
         </div>
     );

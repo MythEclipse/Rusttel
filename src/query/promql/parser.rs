@@ -86,6 +86,7 @@ pub struct VectorMatching {
     pub labels: Vec<String>,
     pub group_left: bool,
     pub group_right: bool,
+    pub include: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -201,13 +202,13 @@ impl Parser {
                 self.next();
                 matching.group_left = true;
                 if matches!(self.peek(), Some(Token::LParen)) {
-                    matching.labels.extend(self.parse_label_list()?);
+                    matching.include = self.parse_label_list()?;
                 }
             } else if self.peek_ident("group_right") {
                 self.next();
                 matching.group_right = true;
                 if matches!(self.peek(), Some(Token::LParen)) {
-                    matching.labels.extend(self.parse_label_list()?);
+                    matching.include = self.parse_label_list()?;
                 }
             }
             let next_min = if right_associative { precedence } else { precedence + 1 };

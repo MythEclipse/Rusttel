@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::query::promql::eval::{Value, eval_query, eval_range};
-use crate::tsdb::labels::{Matcher, canonicalize};
+use crate::tsdb::labels::Matcher;
 
 use super::telemetry_common::{
     bad_request, format_value, internal_error, json_ok, labels_json, parse_duration_ms, parse_time_ms, query_value,
@@ -344,16 +344,6 @@ pub async fn stats(request: Request) -> Response {
         "head_samples": head_samples,
         "blocks": tsdb.blocks_meta(),
     }))
-}
-
-#[allow(dead_code)]
-pub fn normalize_matchers(matchers: Vec<Matcher>) -> Vec<Matcher> {
-    matchers
-}
-
-#[allow(dead_code)]
-pub fn canonical(labels: Vec<(String, String)>) -> Vec<(String, String)> {
-    canonicalize(labels)
 }
 
 pub async fn scrape_run(_request: Request) -> Response {

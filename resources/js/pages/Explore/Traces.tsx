@@ -57,8 +57,8 @@ function attrMap(attributes: { key: string; value: unknown }[] | undefined): Rec
     return out;
 }
 
-function flatten(batches: OtlpBatch[]): SpanView[] {
-    const spans: SpanView[] = [];
+function flatten(batches: OtlpBatch[]): (SpanView & { depth: number })[] {
+    const raw: SpanView[] = [];
     for (const batch of batches) {
         const resource = attrMap(batch.resource?.attributes);
         const service = resource['service.name'] ?? 'unknown';
@@ -66,19 +66,48 @@ function flatten(batches: OtlpBatch[]): SpanView[] {
             for (const span of scope.spans ?? []) {
                 const startNs = Number(span.startTimeUnixNano);
                 const endNs = Number(span.endTimeUnixNano);
-                spans.push({ ...span, service, startNs, durationNs: Math.max(0, endNs - startNs) });
+                raw.push({ ...span, service, startNs, durationNs: Math.max(0, endNs - startNs) });
             }
         }
     }
-    spans.sort((a, b) => a.startNs - b.startNs);
-    return spans;
+    raw.sort((a, b) => a.startNs - b.startNs);
+    const ids = new Set(raw.map((s) => s.spanId));
+    const children = new Map<string, SpanView[]>();
+    const roots: SpanView[] = [];
+    for (const span of raw) {
+        const parent = span.parentSpanId;
+        if (parent && ids.has(parent)) {
+            const list = children.get(parent) ?? [];
+            list.push(span);
+            children.set(parent, list);
+        } else {
+            roots.push(span);
+        }
+    }
+    const ordered: (SpanView & { depth: number })[] = [];
+    const visited = new Set<string>();
+    function visit(span: SpanView, depth: number) {
+        if (visited.has(span.spanId)) return;
+        visited.add(span.spanId);
+        ordered.push({ ...span, depth });
+        for (const child of children.get(span.spanId) ?? []) {
+            visit(child, depth + 1);
+        }
+    }
+    for (const root of roots) {
+        visit(root, 0);
+    }
+    for (const span of raw) {
+        visit(span, 0);
+    }
+    return ordered;
 }
 
 export default function Traces() {
     const [query, setQuery] = useState('');
     const [minutes, setMinutes] = useState(60);
     const [traces, setTraces] = useState<TraceSummary[]>([]);
-    const [spans, setSpans] = useState<SpanView[]>([]);
+    const [spans, setSpans] = useState<(SpanView & { depth: number })[]>([]);
     const [selected, setSelected] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
@@ -254,11 +283,17 @@ export default function Traces() {
                         {spans.length > 0 ? (
                             <div className="space-y-1.5">
                                 {spans.map((span) => {
-                                    const offset = ((span.startNs - traceStart) / traceDuration) * 100;
-                                    const width = Math.max(1, (span.durationNs / traceDuration) * 100);
+                                    const rawOffset = ((span.startNs - traceStart) / traceDuration) * 100;
+                                    const offset = Math.max(0, Math.min(99, rawOffset));
+                                    const rawWidth = Math.max(1, (span.durationNs / traceDuration) * 100);
+                                    const width = Math.min(100 - offset, rawWidth);
                                     const attributes = attrMap(span.attributes);
                                     return (
-                                        <div key={span.spanId} className="border border-line px-3 py-2">
+                                        <div
+                                            key={span.spanId}
+                                            className="border border-line px-3 py-2"
+                                            style={{ marginLeft: `${Math.min(span.depth * 14, 84)}px` }}
+                                        >
                                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                                 <span className="min-w-0 text-ink">
                                                     <span className="text-muted">{span.service}</span> · {span.name}
@@ -267,6 +302,11 @@ export default function Traces() {
                                                     {(span.durationNs / 1_000_000).toFixed(2)}ms
                                                 </span>
                                             </div>
+                                            {span.status?.message && (
+                                                <p className="mt-1 font-mono text-[10px] text-danger">
+                                                    {span.status.message}
+                                                </p>
+                                            )}
                                             <div className="mt-2 h-1.5 w-full bg-sunken">
                                                 <div
                                                     className={cn(

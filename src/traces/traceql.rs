@@ -31,6 +31,7 @@ pub enum Op {
     Lt,
     Lte,
     Regex,
+    NotRegex,
 }
 
 #[derive(Clone, Debug)]
@@ -74,7 +75,7 @@ fn compare_number(actual: f64, expected: f64, op: &Op) -> bool {
         Op::Gte => actual >= expected,
         Op::Lt => actual < expected,
         Op::Lte => actual <= expected,
-        Op::Regex => false,
+        Op::Regex | Op::NotRegex => false,
     }
 }
 
@@ -93,6 +94,7 @@ fn match_condition(condition: &Condition, span: &Span) -> bool {
             Op::Eq => actual == expected,
             Op::Neq => actual != expected,
             Op::Regex => regex::Regex::new(expected).is_ok_and(|regex| regex.is_match(actual)),
+            Op::NotRegex => regex::Regex::new(expected).is_ok_and(|regex| !regex.is_match(actual)),
             Op::Gt => actual > expected,
             Op::Gte => actual >= expected,
             Op::Lt => actual < expected,
@@ -112,9 +114,10 @@ fn match_condition(condition: &Condition, span: &Span) -> bool {
         }
         Field::Status => {
             let status = match span.status_code {
-                1 => "unset",
+                0 => "unset",
+                1 => "ok",
                 2 => "error",
-                _ => "ok",
+                _ => "unset",
             };
             compare_string(status)
         }
@@ -175,13 +178,13 @@ fn tokenize(input: &str) -> Result<Vec<Token>, String> {
         if byte == b'"' || byte == b'\'' {
             let quote = byte;
             position += 1;
-            let mut value = String::new();
+            let mut value_bytes = Vec::new();
             while position < bytes.len() && bytes[position] != quote {
                 if bytes[position] == b'\\' && position + 1 < bytes.len() {
                     position += 1;
-                    value.push(bytes[position] as char);
+                    value_bytes.push(bytes[position]);
                 } else {
-                    value.push(bytes[position] as char);
+                    value_bytes.push(bytes[position]);
                 }
                 position += 1;
             }
@@ -189,6 +192,7 @@ fn tokenize(input: &str) -> Result<Vec<Token>, String> {
                 return Err("unterminated string".to_string());
             }
             position += 1;
+            let value = String::from_utf8(value_bytes).map_err(|_| "invalid UTF-8 in string".to_string())?;
             tokens.push(Token::Str(value));
             continue;
         }
@@ -347,6 +351,7 @@ impl Parser {
             "<" => Op::Lt,
             "<=" => Op::Lte,
             "=~" => Op::Regex,
+            "!~" => Op::NotRegex,
             other => return Err(format!("unsupported operator {other}")),
         };
         Ok(TraceFilter::Condition(Condition { field, op, literal }))

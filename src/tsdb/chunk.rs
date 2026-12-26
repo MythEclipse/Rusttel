@@ -55,7 +55,9 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<(i64, f64)>, String> {
     let first_value = f64::from_bits(u64::from_le_bytes(bytes[position..position + 8].try_into().unwrap()));
     position += 8;
 
-    let mut samples = Vec::with_capacity(count);
+    // Bound initial allocation by remaining bytes (minimum ~2 bytes per sample).
+    let max_possible = (bytes.len() - position) / 2 + 1;
+    let mut samples = Vec::with_capacity(count.min(max_possible));
     samples.push((first_ts, first_value));
 
     let mut previous_ts = first_ts;

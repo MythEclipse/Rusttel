@@ -2,7 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::routes;
 
@@ -25,11 +25,24 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
+                web.append(inertia::middleware(HandleInertiaRequests));
             });
         })
         .with_ticks(|ticks, _| {
+            ticks
+                .every(5.seconds(), || async {
+                    let result = if crate::http::handlers::tiering::storage_mode() == "s3-only" {
+                        crate::console::telemetry::flush_all().await
+                    } else {
+                        crate::console::telemetry::flush_local_all().await
+                    };
+                    if let Err(error) = result {
+                        eprintln!("periodic flush failed: {error}");
+                    }
+                })
+                .name("telemetry-flush-in-process")
+                .when(laravel::foundation::Host::is_server);
+
             ticks
                 .every(1.hour(), || async {
                     let result = if crate::http::handlers::tiering::storage_mode() == "s3-only" {

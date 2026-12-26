@@ -118,11 +118,6 @@ pub fn block_key(tenant: &str, ulid: &str, file: &str) -> String {
 
 async fn upload_block(tsdb: &Tsdb, store: &dyn ObjectStore, tenant: &str, meta: &BlockMeta) -> Result<(), String> {
     let dir = tsdb.block_dir(&meta.ulid);
-    let meta_bytes = fs::read(dir.join("meta.json")).map_err(|error| error.to_string())?;
-    store
-        .put(&block_key(tenant, &meta.ulid, "meta.json"), meta_bytes)
-        .await
-        .map_err(|error| error.to_string())?;
     let index_bytes = fs::read(dir.join("index")).map_err(|error| error.to_string())?;
     store
         .put(&block_key(tenant, &meta.ulid, "index"), index_bytes)
@@ -131,6 +126,12 @@ async fn upload_block(tsdb: &Tsdb, store: &dyn ObjectStore, tenant: &str, meta: 
     let chunks_bytes = fs::read(dir.join("chunks").join("000001")).map_err(|error| error.to_string())?;
     store
         .put(&block_key(tenant, &meta.ulid, "chunks/000001"), chunks_bytes)
+        .await
+        .map_err(|error| error.to_string())?;
+    // Write meta.json last so it acts as the commit marker for completed uploads.
+    let meta_bytes = fs::read(dir.join("meta.json")).map_err(|error| error.to_string())?;
+    store
+        .put(&block_key(tenant, &meta.ulid, "meta.json"), meta_bytes)
         .await
         .map_err(|error| error.to_string())?;
     Ok(())
@@ -346,11 +347,11 @@ pub async fn upload_logs_chunks(
         }
         let meta = fs::read(dir.join(format!("{id}.json"))).map_err(|error| error.to_string())?;
         let data = fs::read(dir.join(format!("{id}.zst"))).map_err(|error| error.to_string())?;
-        store.put(&meta_key, meta).await.map_err(|error| error.to_string())?;
         store
             .put(&logs_key(tenant, &id, "data.zst"), data)
             .await
             .map_err(|error| error.to_string())?;
+        store.put(&meta_key, meta).await.map_err(|error| error.to_string())?;
         uploaded += 1;
     }
     Ok(uploaded)
@@ -417,8 +418,8 @@ pub async fn prefetch_logs_range(
             .get(&logs_key(tenant, &id, "data.zst"))
             .await
             .map_err(|error| error.to_string())?;
-        fs::write(dir.join(format!("{id}.json")), &meta_bytes).map_err(|error| error.to_string())?;
         fs::write(dir.join(format!("{id}.zst")), data).map_err(|error| error.to_string())?;
+        fs::write(dir.join(format!("{id}.json")), &meta_bytes).map_err(|error| error.to_string())?;
         fetched += 1;
     }
     if fetched > 0 {
@@ -485,11 +486,11 @@ pub async fn upload_trace_blocks(
         }
         let meta = fs::read(dir.join(format!("{id}.json"))).map_err(|error| error.to_string())?;
         let data = fs::read(dir.join(format!("{id}.zst"))).map_err(|error| error.to_string())?;
-        store.put(&meta_key, meta).await.map_err(|error| error.to_string())?;
         store
             .put(&traces_key(tenant, &id, "data.zst"), data)
             .await
             .map_err(|error| error.to_string())?;
+        store.put(&meta_key, meta).await.map_err(|error| error.to_string())?;
         uploaded += 1;
     }
     Ok(uploaded)
@@ -556,8 +557,8 @@ pub async fn prefetch_traces_range(
             .get(&traces_key(tenant, &id, "data.zst"))
             .await
             .map_err(|error| error.to_string())?;
-        fs::write(dir.join(format!("{id}.json")), &meta_bytes).map_err(|error| error.to_string())?;
         fs::write(dir.join(format!("{id}.zst")), data).map_err(|error| error.to_string())?;
+        fs::write(dir.join(format!("{id}.json")), &meta_bytes).map_err(|error| error.to_string())?;
         fetched += 1;
     }
     if fetched > 0 {

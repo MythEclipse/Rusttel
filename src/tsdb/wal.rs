@@ -85,6 +85,7 @@ impl Wal {
             .write_all(&crc.to_le_bytes())
             .map_err(|error| error.to_string())?;
         self.file.flush().map_err(|error| error.to_string())?;
+        self.file.sync_data().map_err(|error| error.to_string())?;
         Ok(())
     }
 
@@ -142,9 +143,18 @@ pub fn replay(dir: &Path) -> Result<Vec<WalRecord>, String> {
             }
             match kind {
                 SERIES => {
+                    if payload.len() < 12 {
+                        break;
+                    }
                     let mut cursor = 8usize;
-                    let fingerprint = u64::from_le_bytes(payload[..8].try_into().unwrap());
+                    let Ok(fp_bytes) = payload[..8].try_into() else {
+                        break;
+                    };
+                    let fingerprint = u64::from_le_bytes(fp_bytes);
                     let count = read_u32(payload, &mut cursor)? as usize;
+                    if count > payload.len().saturating_sub(cursor) {
+                        break;
+                    }
                     let mut labels = Vec::with_capacity(count);
                     for _ in 0..count {
                         let name = read_string(payload, &mut cursor)?;
@@ -154,9 +164,18 @@ pub fn replay(dir: &Path) -> Result<Vec<WalRecord>, String> {
                     records.push(WalRecord::Series { fingerprint, labels });
                 }
                 SAMPLES => {
-                    let fingerprint = u64::from_le_bytes(payload[..8].try_into().unwrap());
-                    let count = read_u32(payload, &mut 8usize)? as usize;
-                    let mut cursor = 12usize;
+                    if payload.len() < 12 {
+                        break;
+                    }
+                    let Ok(fp_bytes) = payload[..8].try_into() else {
+                        break;
+                    };
+                    let fingerprint = u64::from_le_bytes(fp_bytes);
+                    let mut cursor = 8usize;
+                    let count = read_u32(payload, &mut cursor)? as usize;
+                    if count.saturating_mul(16) > payload.len().saturating_sub(cursor) {
+                        break;
+                    }
                     let mut samples = Vec::with_capacity(count);
                     for _ in 0..count {
                         let ts = i64::from_le_bytes(

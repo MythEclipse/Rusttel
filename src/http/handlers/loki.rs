@@ -1,9 +1,98 @@
 use laravel::http::{Request, Response};
 use laravel::prelude::*;
+use prost::Message;
 use serde::Deserialize;
 use serde_json::json;
 
 use super::telemetry_common::{bad_request, internal_error, query_value, query_values, read_body, tenant_of};
+
+#[derive(Clone, PartialEq, Message)]
+struct LokiProtoPushRequest {
+    #[prost(message, repeated, tag = "1")]
+    streams: Vec<LokiProtoStream>,
+}
+
+#[derive(Clone, PartialEq, Message)]
+struct LokiProtoStream {
+    #[prost(string, tag = "1")]
+    labels: String,
+    #[prost(message, repeated, tag = "2")]
+    entries: Vec<LokiProtoEntry>,
+}
+
+#[derive(Clone, PartialEq, Message)]
+struct LokiProtoTimestamp {
+    #[prost(int64, tag = "1")]
+    seconds: i64,
+    #[prost(int32, tag = "2")]
+    nanos: i32,
+}
+
+#[derive(Clone, PartialEq, Message)]
+struct LokiProtoEntry {
+    #[prost(message, optional, tag = "1")]
+    timestamp: Option<LokiProtoTimestamp>,
+    #[prost(string, tag = "2")]
+    line: String,
+}
+
+fn parse_loki_proto_labels(raw: &str) -> Vec<(String, String)> {
+    let inner = raw.trim().trim_start_matches('{').trim_end_matches('}');
+    let mut labels = Vec::new();
+    let mut rest = inner;
+    while !rest.is_empty() {
+        rest = rest.trim_start_matches([',', ' ', '\t']);
+        if rest.is_empty() {
+            break;
+        }
+        let Some((key, after_eq)) = rest.split_once('=') else {
+            break;
+        };
+        let key = key.trim().to_string();
+        let after_eq = after_eq.trim_start();
+        if let Some(after_quote) = after_eq.strip_prefix('"') {
+            let mut val = String::new();
+            let mut chars = after_quote.chars();
+            let mut consumed = 0usize;
+            while let Some(ch) = chars.next() {
+                consumed += ch.len_utf8();
+                if ch == '\\' {
+                    if let Some(esc) = chars.next() {
+                        consumed += esc.len_utf8();
+                        match esc {
+                            'n' => val.push('\n'),
+                            't' => val.push('\t'),
+                            '"' => val.push('"'),
+                            '\\' => val.push('\\'),
+                            other => val.push(other),
+                        }
+                    }
+                } else if ch == '"' {
+                    break;
+                } else {
+                    val.push(ch);
+                }
+            }
+            if !key.is_empty() && !val.is_empty() {
+                labels.push((key, val));
+            }
+            rest = &after_quote[consumed..];
+        } else {
+            break;
+        }
+    }
+    crate::tsdb::labels::canonicalize(labels)
+}
+
+fn is_protobuf_request(request: &Request) -> bool {
+    request
+        .header("content-type")
+        .map(|ct| {
+            let ct = ct.to_ascii_lowercase();
+            ct.contains("protobuf") || ct.contains("octet-stream")
+        })
+        .unwrap_or(false)
+}
 
 #[derive(Deserialize)]
 struct PushRequest {
@@ -44,47 +133,73 @@ pub async fn push(request: Request) -> Response {
         Ok(body) => body,
         Err(response) => return response,
     };
-    let push: PushRequest = match serde_json::from_slice(&body) {
-        Ok(push) => push,
-        Err(error) => return bad_request(format!("invalid Loki push body: {error}")),
-    };
+    let mut entries = Vec::new();
+    if is_protobuf_request(&request) {
+        let decompressed = match snap::raw::Decoder::new().decompress_vec(&body) {
+            Ok(bytes) => bytes,
+            Err(_) => body,
+        };
+        let proto = match LokiProtoPushRequest::decode(decompressed.as_slice()) {
+            Ok(proto) => proto,
+            Err(error) => return bad_request(format!("invalid Loki protobuf body: {error}")),
+        };
+        for stream in proto.streams {
+            let labels = parse_loki_proto_labels(&stream.labels);
+            for entry in stream.entries {
+                let ts_ns = entry
+                    .timestamp
+                    .map(|t| t.seconds.saturating_mul(1_000_000_000).saturating_add(t.nanos as i64))
+                    .unwrap_or_else(|| chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0));
+                entries.push(crate::logs::LogEntry {
+                    ts_ns,
+                    line: entry.line,
+                    attributes: std::collections::BTreeMap::new(),
+                    labels: labels.clone(),
+                });
+            }
+        }
+    } else {
+        let push: PushRequest = match serde_json::from_slice(&body) {
+            Ok(push) => push,
+            Err(error) => return bad_request(format!("invalid Loki push body: {error}")),
+        };
+        for stream in push.streams {
+            let labels = crate::tsdb::labels::canonicalize(stream.stream.into_iter().collect::<Vec<_>>());
+            for value in stream.values {
+                let Some(timestamp) = value.first() else { continue };
+                let Some(line) = value.get(1) else { continue };
+                let ts_ns = match timestamp {
+                    serde_json::Value::String(text) => match parse_time_ns(text) {
+                        Ok(ts) => ts,
+                        Err(error) => return bad_request(error),
+                    },
+                    serde_json::Value::Number(number) => {
+                        let raw = number.as_i64().unwrap_or(0);
+                        if raw.abs() >= 10_000_000_000_000_000 {
+                            raw
+                        } else {
+                            raw * 1_000_000
+                        }
+                    }
+                    _ => continue,
+                };
+                let line = match line {
+                    serde_json::Value::String(text) => text.clone(),
+                    other => other.to_string(),
+                };
+                entries.push(crate::logs::LogEntry {
+                    ts_ns,
+                    line,
+                    attributes: std::collections::BTreeMap::new(),
+                    labels: labels.clone(),
+                });
+            }
+        }
+    }
     let store = match crate::logs::for_tenant(&tenant) {
         Ok(store) => store,
         Err(error) => return internal_error(error),
     };
-    let mut entries = Vec::new();
-    for stream in push.streams {
-        let labels = crate::tsdb::labels::canonicalize(stream.stream.into_iter().collect::<Vec<_>>());
-        for value in stream.values {
-            let Some(timestamp) = value.first() else { continue };
-            let Some(line) = value.get(1) else { continue };
-            let ts_ns = match timestamp {
-                serde_json::Value::String(text) => match parse_time_ns(text) {
-                    Ok(ts) => ts,
-                    Err(error) => return bad_request(error),
-                },
-                serde_json::Value::Number(number) => {
-                    let raw = number.as_i64().unwrap_or(0);
-                    if raw.abs() >= 10_000_000_000_000_000 {
-                        raw
-                    } else {
-                        raw * 1_000_000
-                    }
-                }
-                _ => continue,
-            };
-            let line = match line {
-                serde_json::Value::String(text) => text.clone(),
-                other => other.to_string(),
-            };
-            entries.push(crate::logs::LogEntry {
-                ts_ns,
-                line,
-                attributes: std::collections::BTreeMap::new(),
-                labels: labels.clone(),
-            });
-        }
-    }
     if let Err(error) = store.push(entries) {
         return internal_error(error);
     }
@@ -169,6 +284,9 @@ pub async fn labels(request: Request) -> Response {
         Ok(store) => store,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = super::tiering::prefetch_logs(&tenant, &store, 0, i64::MAX).await {
+        return internal_error(error);
+    }
     Json(json!({ "status": "success", "data": store.label_names() })).into_response()
 }
 
@@ -178,6 +296,9 @@ pub async fn label_values(Params(name): Params<String>, request: Request) -> Res
         Ok(store) => store,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = super::tiering::prefetch_logs(&tenant, &store, 0, i64::MAX).await {
+        return internal_error(error);
+    }
     Json(json!({ "status": "success", "data": store.label_values(&name) })).into_response()
 }
 
@@ -196,6 +317,9 @@ pub async fn series(request: Request) -> Response {
         Ok(store) => store,
         Err(error) => return internal_error(error),
     };
+    if let Err(error) = super::tiering::prefetch_logs(&tenant, &store, 0, now_ns).await {
+        return internal_error(error);
+    }
     let streams = store.stream_labels(&matchers, 0, now_ns);
     let data: Vec<serde_json::Value> = streams
         .into_iter()

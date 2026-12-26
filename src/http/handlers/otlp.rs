@@ -36,7 +36,7 @@ pub async fn metrics(request: Request) -> Response {
         Ok(tsdb) => tsdb,
         Err(error) => return internal_error(error),
     };
-    let delta = crate::ingest::pipeline::DeltaState::default();
+    let delta = crate::otlp_grpc::delta_state(&tenant);
     let written = match crate::ingest::pipeline::apply_metrics(&tsdb, &points, &delta) {
         Ok(written) => written,
         Err(error) => return internal_error(error),

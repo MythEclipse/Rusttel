@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import Layout from '../../components/Layout';
 import { Button, EmptyState, ErrorBanner, Panel, SectionHeader, Select, cn, inputClass } from '../../components/ui';
@@ -44,26 +44,32 @@ export default function Logs() {
     const [loading, setLoading] = useState(false);
     const [matrix, setMatrix] = useState<{ metric: Record<string, string>; values: [number, string][] }[] | null>(null);
     const [live, setLive] = useState(false);
+    const [limit, setLimit] = useState(200);
+    const inFlight = useRef(false);
     const { history, remember, clear } = useQueryHistory('logs');
 
     useEffect(() => {
         if (!live) return;
         const timer = window.setInterval(() => {
-            void run();
+            void run(true);
         }, 5000);
         return () => window.clearInterval(timer);
-    }, [live, query, minutes]);
+    }, [live, query, minutes, limit]);
 
-    async function run() {
-        remember(query);
-        setLoading(true);
+    async function run(quiet = false) {
+        if (inFlight.current) return;
+        inFlight.current = true;
+        if (!quiet) {
+            remember(query);
+            setLoading(true);
+        }
         setError(null);
         setMatrix(null);
         const end = Date.now() * 1_000_000;
         const start = end - minutes * 60 * 1_000_000_000;
         try {
             const response = await api<LokiResponse>(
-                `/loki/api/v1/query_range?query=${encodeURIComponent(query)}&start=${start}&end=${end}&limit=200&direction=backward`,
+                `/loki/api/v1/query_range?query=${encodeURIComponent(query)}&start=${start}&end=${end}&limit=${limit}&direction=backward`,
             );
             if (response.status !== 'success') {
                 throw new Error('query failed');
@@ -86,7 +92,8 @@ export default function Logs() {
             setError(err instanceof Error ? err.message : String(err));
             setLines([]);
         } finally {
-            setLoading(false);
+            inFlight.current = false;
+            if (!quiet) setLoading(false);
         }
     }
 
@@ -99,7 +106,7 @@ export default function Logs() {
                         <input
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            onKeyDown={(event) => event.key === 'Enter' && run()}
+                            onKeyDown={(event) => event.key === 'Enter' && void run()}
                             placeholder='{job="api"} |= "error" | json | level="error"'
                             className={cn(inputClass, 'font-mono')}
                         />
@@ -114,7 +121,16 @@ export default function Logs() {
                                 <option value={1440}>Last 24h</option>
                             </Select>
                         </label>
-                        <Button variant="primary" onClick={run} disabled={loading}>
+                        <label className="w-24">
+                            <span className="mb-1 block font-mono text-[10px] tracking-[0.04em] text-faint">limit</span>
+                            <Select value={limit} onChange={(event) => setLimit(Number(event.target.value))}>
+                                <option value={100}>100</option>
+                                <option value={200}>200</option>
+                                <option value={500}>500</option>
+                                <option value={1000}>1000</option>
+                            </Select>
+                        </label>
+                        <Button variant="primary" onClick={() => void run()} disabled={loading}>
                             {loading ? 'Querying…' : 'Run query'}
                         </Button>
                         <Button

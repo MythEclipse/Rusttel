@@ -33,11 +33,6 @@ fn apply_attributes(target: &mut Attributes, config: &CollectorConfig) {
             }
         }
     }
-    if let Some(processor) = &config.processors.resource {
-        for (key, value) in &processor.attributes {
-            target.insert(key.clone(), AnyValue::String(value.clone()));
-        }
-    }
     if let Some(processor) = &config.processors.transform {
         for statement in &processor.statements {
             if let Some(path) = &statement.set
@@ -61,27 +56,6 @@ fn apply_resource(target: &mut Attributes, config: &CollectorConfig) {
     if let Some(processor) = &config.processors.resource {
         for (key, value) in &processor.attributes {
             target.insert(key.clone(), AnyValue::String(value.clone()));
-        }
-    }
-    if let Some(processor) = &config.processors.attributes {
-        for action in &processor.actions {
-            let value = action.value.clone().unwrap_or_default();
-            match action.action.as_str() {
-                "delete" => {
-                    target.remove(&action.key);
-                }
-                "insert" => {
-                    target.entry(action.key.clone()).or_insert(AnyValue::String(value));
-                }
-                "update" => {
-                    if target.contains_key(&action.key) {
-                        target.insert(action.key.clone(), AnyValue::String(value));
-                    }
-                }
-                _ => {
-                    target.insert(action.key.clone(), AnyValue::String(value));
-                }
-            }
         }
     }
     if let Some(processor) = &config.processors.transform {

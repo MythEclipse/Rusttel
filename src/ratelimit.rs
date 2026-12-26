@@ -31,6 +31,9 @@ pub fn check(tenant: &str, cost: u64) -> Result<(), u64> {
     }
     let now = chrono::Utc::now().timestamp();
     let mut map = windows().lock().map_err(|_| limit)?;
+    if map.len() > 1024 {
+        map.retain(|_, window| now - window.second <= 60);
+    }
     let window = map
         .entry(tenant.to_string())
         .or_insert(Window { second: now, count: 0 });

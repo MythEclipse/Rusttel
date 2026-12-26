@@ -49,6 +49,12 @@ pub fn eval_range(
     if step_ms <= 0 {
         return Err("step must be positive".to_string());
     }
+    const MAX_RANGE_STEPS: i64 = 11_000;
+    if end_ms >= start_ms && (end_ms - start_ms) / step_ms > MAX_RANGE_STEPS {
+        return Err(format!(
+            "exceeded maximum resolution of {MAX_RANGE_STEPS} points per timeseries"
+        ));
+    }
     let expr = parse(query)?;
     let mut series: BTreeMap<LabelSet, Vec<(i64, f64)>> = BTreeMap::new();
     let mut ts = start_ms;
@@ -353,9 +359,23 @@ fn eval_binary(
                         } else {
                             left_sample.labels.clone()
                         };
+                        let other_labels = if matching.group_right {
+                            &left_sample.labels
+                        } else {
+                            &right_sample.labels
+                        };
                         labels = strip_name(&labels);
                         if matching.on {
                             labels.retain(|(name, _)| matching.labels.iter().any(|label| label == name));
+                        }
+                        if (matching.group_left || matching.group_right) && !matching.include.is_empty() {
+                            for extra in &matching.include {
+                                if let Some((_, value)) = other_labels.iter().find(|(name, _)| name == extra) {
+                                    labels.retain(|(name, _)| name != extra);
+                                    labels.push((extra.clone(), value.clone()));
+                                }
+                            }
+                            labels = canonicalize(labels);
                         }
                         out.push(InstantSample {
                             labels,
@@ -747,7 +767,7 @@ fn apply_range_function(
             continue;
         }
         let value = match name {
-            "rate" | "increase" => {
+            "rate" => {
                 if samples.len() < 2 {
                     continue;
                 }
@@ -757,6 +777,12 @@ fn apply_range_function(
                     continue;
                 }
                 delta / seconds
+            }
+            "increase" => {
+                if samples.len() < 2 {
+                    continue;
+                }
+                counter_delta(samples)
             }
             "irate" => {
                 if samples.len() < 2 {
@@ -910,11 +936,8 @@ fn label_replace(
                 .map(|(_, value)| value.clone())
                 .unwrap_or_default();
             if let Some(captures) = regex.captures(&source) {
-                let mut value = replacement.to_string();
-                for index in (1..captures.len()).rev() {
-                    let replacement_text = captures.get(index).map(|m| m.as_str()).unwrap_or("");
-                    value = value.replace(&format!("${index}"), replacement_text);
-                }
+                let mut value = String::new();
+                captures.expand(replacement, &mut value);
                 sample.labels.retain(|(name, _)| name != dst);
                 if !value.is_empty() {
                     sample.labels.push((dst.to_string(), value));

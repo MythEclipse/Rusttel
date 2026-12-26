@@ -142,6 +142,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
         body = text;
     }
     if (!response.ok) {
+        if (response.status === 401 && typeof window !== 'undefined' && window.location.pathname !== '/login') {
+            window.location.assign('/login');
+        }
         const message =
             body && typeof body === 'object' && 'error' in body
                 ? String((body as { error: unknown }).error)

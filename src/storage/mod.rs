@@ -119,8 +119,6 @@ impl ObjectStore for LocalStore {
         let prefix = prefix.trim_start_matches('/').to_string();
         let mut out = Vec::new();
         let root = self.root.clone();
-        let walker = walk(&root, &root, &prefix, &mut out);
-        let _ = walker;
         let mut stack = vec![root];
         while let Some(dir) = stack.pop() {
             let mut entries = match tokio::fs::read_dir(&dir).await {
@@ -152,8 +150,6 @@ impl ObjectStore for LocalStore {
         Ok(tokio::fs::metadata(&path).await.is_ok())
     }
 }
-
-fn walk(_root: &Path, _dir: &Path, _prefix: &str, _out: &mut Vec<String>) {}
 
 #[cfg(test)]
 mod tests {

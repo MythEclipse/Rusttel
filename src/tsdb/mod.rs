@@ -278,8 +278,10 @@ impl Tsdb {
         dirs
     }
 
-    /// Rescan local and cache block directories.
+    /// Rescan local and cache block directories, deduplicating by block ULID
+    /// (local `blocks/` takes precedence over `cache/blocks/`).
     pub fn reload_blocks(&self) -> Result<(), String> {
+        let mut seen = std::collections::HashSet::new();
         let mut loaded = Vec::new();
         for dir in [self.root.join("blocks"), self.root.join("cache").join("blocks")] {
             let entries = match fs::read_dir(&dir) {
@@ -291,6 +293,7 @@ impl Tsdb {
                 let path = entry.path();
                 if path.is_dir()
                     && let Ok(block) = load_block(&path)
+                    && seen.insert(block.meta.ulid.clone())
                 {
                     loaded.push(block);
                 }
@@ -302,15 +305,25 @@ impl Tsdb {
         Ok(())
     }
 
-    /// Merge every block into a single block. Returns the new metadata when a
-    /// compaction happened.
+    /// Merge local blocks into a single block. Cache blocks downloaded from S3
+    /// are left untouched so they are never deleted by local compaction.
     pub fn compact(&self) -> Result<Option<BlockMeta>, String> {
         let mut blocks = self.blocks.write().map_err(|_| "blocks lock poisoned".to_string())?;
-        if blocks.len() < 2 {
+        let blocks_root = self.root.join("blocks");
+        let local_indices: Vec<usize> = blocks
+            .iter()
+            .enumerate()
+            .filter(|(_, block)| block.dir.starts_with(&blocks_root))
+            .map(|(idx, _)| idx)
+            .collect();
+        if local_indices.len() < 2 {
             return Ok(None);
         }
         let mut merged: BTreeMap<LabelSet, Vec<(i64, f64)>> = BTreeMap::new();
-        for block in blocks.iter() {
+        let mut old_dirs = Vec::with_capacity(local_indices.len());
+        for &idx in &local_indices {
+            let block = &blocks[idx];
+            old_dirs.push(block.dir.clone());
             for (labels, samples) in block.all_samples()? {
                 merged.entry(labels).or_default().extend(samples);
             }
@@ -323,13 +336,18 @@ impl Tsdb {
                 (labels, samples)
             })
             .collect();
-        let blocks_root = self.root.join("blocks");
         let meta = write_block(&blocks_root, &self.tenant, &series)?;
-        for old in blocks.iter() {
-            let _ = fs::remove_dir_all(&old.dir);
+        for old_dir in &old_dirs {
+            let _ = fs::remove_dir_all(old_dir);
         }
         let new_block = load_block(&blocks_root.join(&meta.ulid))?;
-        *blocks = vec![new_block];
+        let mut remaining: Vec<_> = blocks
+            .drain(..)
+            .filter(|block| !block.dir.starts_with(&blocks_root))
+            .collect();
+        remaining.push(new_block);
+        remaining.sort_by_key(|block| block.meta.min_time);
+        *blocks = remaining;
         Ok(Some(meta))
     }
 

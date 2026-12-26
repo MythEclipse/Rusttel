@@ -20,28 +20,21 @@ export default function DashboardsIndex() {
     }
 
     useEffect(() => {
-        let cancelled = false;
-        async function loadAll() {
-            try {
-                await api('/api/dashboards/auto', { method: 'POST' });
-            } catch (err) {
-                if (!cancelled) setError(err instanceof Error ? err.message : String(err));
-            }
-            if (!cancelled) await refresh();
-        }
-        void loadAll();
-        return () => {
-            cancelled = true;
-        };
+        void refresh();
     }, []);
 
     async function create() {
+        const trimmed = title.trim();
+        if (!trimmed) {
+            setError('Dashboard title is required.');
+            return;
+        }
         setError(null);
         try {
             const response = await api<{ data: DashboardModel }>('/api/dashboards', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title, panels: [] }),
+                body: JSON.stringify({ title: trimmed, panels: [] }),
             });
             router.visit(`/dashboards/${response.data.uid}`);
         } catch (err) {
@@ -60,8 +53,14 @@ export default function DashboardsIndex() {
     }
 
     async function remove(uid: string) {
-        await api(`/api/dashboards/${uid}`, { method: 'DELETE' });
-        await refresh();
+        if (!window.confirm(`Delete dashboard "${uid}"?`)) return;
+        setError(null);
+        try {
+            await api(`/api/dashboards/${uid}`, { method: 'DELETE' });
+            await refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : String(err));
+        }
     }
 
     return (

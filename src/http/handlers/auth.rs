@@ -27,10 +27,15 @@ pub fn bearer_token(request: &Request) -> Option<String> {
 
 pub async fn project_for_token(token: &str) -> Result<Option<Project>, laravel::Error> {
     let hash = hash_token(token);
-    let Some(row) = ApiToken::query().filter(ApiToken::token_hash.eq(hash)).first().await? else {
+    let Some(mut row) = ApiToken::query().filter(ApiToken::token_hash.eq(hash)).first().await? else {
         return Ok(None);
     };
-    Project::find(row.project_id).await
+    let project_id = row.project_id;
+    let _ = laravel::model::update!(row {
+        last_used_at: Some(laravel::now()),
+    })
+    .await;
+    Project::find(project_id).await
 }
 
 pub async fn ensure_project(slug: &str) -> Result<Project, laravel::Error> {

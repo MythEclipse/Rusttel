@@ -17,7 +17,7 @@ use tonic::{Request as GrpcRequest, Response as GrpcResponse, Status};
 
 use crate::ingest::pipeline::DeltaState;
 
-fn delta_state(tenant: &str) -> Arc<DeltaState> {
+pub fn delta_state(tenant: &str) -> Arc<DeltaState> {
     static STATES: OnceLock<std::sync::Mutex<HashMap<String, Arc<DeltaState>>>> = OnceLock::new();
     let mut map = STATES
         .get_or_init(|| std::sync::Mutex::new(HashMap::new()))
@@ -58,6 +58,11 @@ impl MetricsService for OtlpGrpc {
         request: GrpcRequest<ExportMetricsServiceRequest>,
     ) -> Result<GrpcResponse<ExportMetricsServiceResponse>, Status> {
         let tenant = tenant_from_metadata(&request).await?;
+        if let Err(limit) = crate::ratelimit::check(&tenant, 1) {
+            return Err(Status::resource_exhausted(format!(
+                "ingest rate limit exceeded ({limit} requests/second)"
+            )));
+        }
         let points = crate::ingest::otlp::metrics_from_request(request.into_inner());
         let tsdb = crate::tsdb::for_tenant(&tenant).map_err(Status::internal)?;
         let delta = delta_state(&tenant);
@@ -78,6 +83,11 @@ impl LogsService for OtlpGrpc {
         request: GrpcRequest<ExportLogsServiceRequest>,
     ) -> Result<GrpcResponse<ExportLogsServiceResponse>, Status> {
         let tenant = tenant_from_metadata(&request).await?;
+        if let Err(limit) = crate::ratelimit::check(&tenant, 1) {
+            return Err(Status::resource_exhausted(format!(
+                "ingest rate limit exceeded ({limit} requests/second)"
+            )));
+        }
         let records = crate::ingest::otlp::logs_from_request(request.into_inner());
         let store = crate::logs::for_tenant(&tenant).map_err(Status::internal)?;
         let entries: Vec<crate::logs::LogEntry> = records

@@ -61,7 +61,7 @@ pub async fn export_metrics(config: &CollectorConfig, points: &[MetricPoint]) ->
                     .and_then(|exporter| exporter.tenant.clone())
                     .unwrap_or_else(|| "default".to_string());
                 let tsdb = crate::tsdb::for_tenant(&tenant)?;
-                let delta = crate::ingest::pipeline::DeltaState::default();
+                let delta = crate::otlp_grpc::delta_state(&tenant);
                 crate::ingest::pipeline::apply_metrics(&tsdb, points, &delta)?;
                 crate::http::handlers::tiering::after_write(&tenant, &tsdb).await?;
             }

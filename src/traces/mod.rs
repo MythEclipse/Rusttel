@@ -211,13 +211,11 @@ impl TraceStore {
 
     pub fn search(&self, filter: &TraceFilter, start_ns: i64, end_ns: i64, limit: usize) -> Vec<TraceSummary> {
         let spans = self.all_spans(start_ns, end_ns);
-        let mut matched_traces: Vec<String> = spans
+        let matched_traces: std::collections::HashSet<String> = spans
             .iter()
             .filter(|span| filter.matches(span))
             .map(|span| hex(&span.trace_id))
             .collect();
-        matched_traces.sort();
-        matched_traces.dedup();
         let mut grouped: BTreeMap<String, Vec<Span>> = BTreeMap::new();
         for span in spans {
             let trace_id = hex(&span.trace_id);
